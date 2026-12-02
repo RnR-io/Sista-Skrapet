@@ -34,9 +34,13 @@ def process_food_items_dataset(
     else:
         df['category_id'] = 'CAT_UNKNOWN'
 
-    # Product GTIN / Barcode identifier
+    # Product GTIN / Barcode identifier (preserve exact string, leading zeros, and NA)
     barcode_col = 'source_barcode_or_article_id' if 'source_barcode_or_article_id' in df.columns else 'gtin'
-    df['gtin_barcode'] = df[barcode_col].astype(str).str.strip() if barcode_col in df.columns else 'NO_GTIN'
+    if barcode_col in df.columns:
+        df['gtin_barcode'] = df[barcode_col].astype('string').str.strip()
+        df.loc[df['gtin_barcode'] == '', 'gtin_barcode'] = pd.NA
+    else:
+        df['gtin_barcode'] = pd.NA
 
     # Product Name
     name_col = 'raw_name' if 'raw_name' in df.columns else 'clean_name'
@@ -90,11 +94,16 @@ def process_food_items_dataset(
     category_summary['expected_days_remaining_baseline'] = category_summary['category_id'].apply(get_shelf_life)
     category_summary = category_summary.sort_values(by='expected_days_remaining_baseline', ascending=True)
 
-    product_lookup = valid_items.groupby(['category_id', 'gtin_barcode', 'clean_name'], as_index=False).agg(
+    product_lookup = valid_items.groupby('gtin_barcode', as_index=False).agg(
+        category_id=('category_id', lambda s: s.value_counts().index[0]),
+        clean_name=('clean_name', lambda s: s.value_counts().index[0]),
         purchase_observations=('line_price_sek', 'count'),
         total_spend_sek=('line_price_sek', 'sum'),
         avg_co2e_kg=('co2e_kg', 'mean')
     )
+    product_lookup = product_lookup[
+        ['category_id', 'gtin_barcode', 'clean_name', 'purchase_observations', 'total_spend_sek', 'avg_co2e_kg']
+    ].sort_values(['category_id', 'gtin_barcode']).reset_index(drop=True)
     product_lookup['expected_days_remaining'] = product_lookup['category_id'].apply(get_shelf_life)
 
     ensure_dir(output_summary_csv)

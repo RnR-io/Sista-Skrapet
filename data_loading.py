@@ -10,6 +10,11 @@ import os
 import pandas as pd
 
 NON_FOOD_CATEGORIES = ['CAT_-1']
+BARCODE_DTYPES = {
+    'source_barcode_or_article_id': str,
+    'gtin': str,
+    'gtin_barcode': str,
+}
 
 
 def resolve_input_path(path, default_subfolder='data'):
@@ -37,9 +42,11 @@ def load_raw_items(path='data/food-items-all.csv'):
     actual_path = resolve_input_path(path, 'data')
     print(f"Loading dataset from: {actual_path}")
     try:
-        df = pd.read_csv(actual_path, sep=None, engine='python', encoding='utf-8-sig')
+        df = pd.read_csv(
+            actual_path, sep=None, engine='python', encoding='utf-8-sig', dtype=BARCODE_DTYPES
+        )
     except Exception:
-        df = pd.read_csv(actual_path)
+        df = pd.read_csv(actual_path, dtype=BARCODE_DTYPES)
 
     df.columns = df.columns.str.strip().str.replace('\ufeff', '')
     return df

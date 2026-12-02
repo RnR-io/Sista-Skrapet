@@ -16,6 +16,7 @@ import pandas as pd
 import numpy as np
 from data_loading import (
     NON_FOOD_CATEGORIES,
+    BARCODE_DTYPES,
     load_raw_items,
     load_food_items,
     resolve_input_path,
@@ -65,7 +66,7 @@ def run_sanity_checks(
     wpath = resolve_input_path(weights_csv, 'output')
     flagged = pd.DataFrame()
     if os.path.exists(wpath):
-        f = pd.read_csv(wpath)
+        f = pd.read_csv(wpath, dtype=BARCODE_DTYPES)
         assert not f['category_id'].astype(str).str.strip().isin(NON_FOOD_CATEGORIES).any(), (
             f"Unexpected non-food categories {NON_FOOD_CATEGORIES} found in {wpath}"
         )

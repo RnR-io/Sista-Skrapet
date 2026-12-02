@@ -4,6 +4,12 @@
 
 ## 2026-12-02
 
+### FIXED: Preserve string IDs and deduplicate gtin_shelf_life_lookup.csv
+
+- Read `source_barcode_or_article_id`, `gtin`, and `gtin_barcode` as `str` via `BARCODE_DTYPES` in `data_loading.py` (used by `load_raw_items()` and `sanity_checks.py`), preserving leading zeros and eliminating `.0` float suffixes (e.g. `0003284` instead of `3284.0`).
+- Updated `process_food_items.py` to group `gtin_shelf_life_lookup.csv` strictly by `gtin_barcode` (merging variant `raw_name` spellings such as `Jordgubbar 400 g` / `Jordgubbar 400 gr` into one row per unique ID, yielding `53` rows for `99` observations).
+- Confirmed all 53 unique food IDs are 7-digit store article IDs (all from `lidl`; 0 have valid 8/12/13/14-digit GTIN lengths) and that all summary totals (`46.55 SEK/kg`, Method A `44.87 SEK/kg`, Method B `49.15 SEK/kg`) are unchanged.
+
 ### FIXED: Exclude CAT_-1 (non-food / trash bags) at load time
 
 - Added shared `data_loading.py` (`NON_FOOD_CATEGORIES = ['CAT_-1']`, `load_food_items()`) so `CAT_-1` is excluded at load time in all scripts (`process_food_items.py`, `estimate_item_weights.py`, `sanity_checks.py`), and added an assertion in `estimate_waste_cost.py` verifying no `CAT_-1` rows reach Step 3.
