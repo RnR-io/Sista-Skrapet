@@ -1,30 +1,12 @@
-import os
 import pandas as pd
 import numpy as np
+from data_loading import load_food_items, ensure_dir
 
-def _resolve_input_path(path, default_subfolder='data'):
-    """Resolves input file path, checking given path, default subfolder, or root."""
-    if os.path.exists(path):
-        return path
-    candidate = os.path.join(default_subfolder, path)
-    if os.path.exists(candidate):
-        return candidate
-    base_candidate = os.path.basename(path)
-    if os.path.exists(base_candidate):
-        return base_candidate
-    return path
-
-def _ensure_dir(filepath):
-    """Ensures parent directory for a given file exists."""
-    dirname = os.path.dirname(filepath)
-    if dirname:
-        os.makedirs(dirname, exist_ok=True)
 
 def process_food_items_dataset(
     input_csv_path='data/food-items-all.csv',
     output_lookup_csv='output/gtin_shelf_life_lookup.csv',
     output_summary_csv='output/category_waste_summary.csv',
-    include_trash_bags=True
 ):
     """
     Processes the Food Items CSV dataset according to the exact schema:
@@ -33,24 +15,17 @@ def process_food_items_dataset(
     is_food, source_barcode_or_article_id, livsmedel_id, product_catalog_id,
     mapping_confidence, classification_method, data_lost, co2e_kg, rise_version
     """
-    actual_input = _resolve_input_path(input_csv_path, 'data')
-    print(f"Loading dataset from: {actual_input}")
-    try:
-        df = pd.read_csv(actual_input, sep=None, engine='python', encoding='utf-8-sig')
-    except Exception:
-        df = pd.read_csv(actual_input)
-    
-    df.columns = df.columns.str.strip().str.replace('\ufeff', '')
+    df = load_food_items(input_csv_path)
     print(f"Loaded columns: {list(df.columns)}")
 
     # 1. Direct Column Mapping based on exact CSV headers
     # Date
     df['date'] = pd.to_datetime(df['transaction_date'], errors='coerce', format='mixed')
-    
+
     # Financial & Carbon metrics
     df['line_price_sek'] = pd.to_numeric(df['line_price_sek'], errors='coerce').fillna(0)
     df['co2e_kg'] = pd.to_numeric(df['co2e_kg'], errors='coerce').fillna(0)
-    
+
     # Category mapping (livsmedel_id)
     if 'livsmedel_id' in df.columns:
         df['category_id'] = df['livsmedel_id'].astype(str).str.strip()
@@ -67,15 +42,10 @@ def process_food_items_dataset(
     name_col = 'raw_name' if 'raw_name' in df.columns else 'clean_name'
     df['clean_name'] = df[name_col].astype(str).str.strip() if name_col in df.columns else 'Unknown Product'
 
-    # Food vs Non-food filtering
-    if not include_trash_bags and 'is_food' in df.columns:
-        valid_items = df[df['is_food'] == True].copy()
-    else:
-        valid_items = df.copy()
+    valid_items = df
 
-    # 2. Category shelf-life baselines supporting integer/string IDs (0-23, -1)
+    # 2. Category shelf-life baselines supporting integer/string IDs (0-23)
     category_baselines = {
-        'CAT_-1': 365, '-1': 365,  # Trash bags / non-food
         'CAT_0': 180,  '0': 180,   # Legumes/canned
         'CAT_1': 14,   '1': 14,    # Bread
         'CAT_2': 10,   '2': 10,    # Chark/sausage
@@ -127,8 +97,8 @@ def process_food_items_dataset(
     )
     product_lookup['expected_days_remaining'] = product_lookup['category_id'].apply(get_shelf_life)
 
-    _ensure_dir(output_summary_csv)
-    _ensure_dir(output_lookup_csv)
+    ensure_dir(output_summary_csv)
+    ensure_dir(output_lookup_csv)
     category_summary.to_csv(output_summary_csv, index=False)
     product_lookup.to_csv(output_lookup_csv, index=False)
 
@@ -136,6 +106,7 @@ def process_food_items_dataset(
     print(f"Lookup table saved to: {output_lookup_csv}")
 
     return category_summary, product_lookup
+
 
 if __name__ == '__main__':
     process_food_items_dataset()

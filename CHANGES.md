@@ -4,6 +4,15 @@
 
 ## 2026-12-02
 
+### FIXED: Exclude CAT_-1 (non-food / trash bags) at load time
+
+- Added shared `data_loading.py` (`NON_FOOD_CATEGORIES = ['CAT_-1']`, `load_food_items()`) so `CAT_-1` is excluded at load time in all scripts (`process_food_items.py`, `estimate_item_weights.py`, `sanity_checks.py`), and added an assertion in `estimate_waste_cost.py` verifying no `CAT_-1` rows reach Step 3.
+- Removed dead `CAT_-1` entries (`category_baselines`, `category_piece_weights`, `CATEGORY_WASTE_RATES`, `CATEGORY_NAMES`) and the broken `is_food` / `include_trash_bags` filter in `process_food_items.py`.
+- `sanity_checks.py` still reads raw line counts for reporting (`1,302` excluded `CAT_-1` lines out of `45,624` raw lines), while running all quality and outlier checks on the `44,322` filtered food lines.
+- **Impact on results**:
+  - Method A (`4,519.15 kg` waste, `202,762.48 SEK`, `44.87 SEK/kg`) and the 7.1 totals (`44,322` items, `1,098,704.25 SEK`, `23,603.62 kg`, `46.55 SEK/kg`, `43,501.86 kg CO2e`) are unchanged.
+  - Method B changes from `4,408 kg / 218,239 SEK / 49.5 SEK/kg` to `4,392 kg / 215,833 SEK / 49.15 SEK/kg`.
+
 ### ADDED: sanity_checks.py (Step 2b)
 
 - Added `sanity_checks.py` for rule-based raw receipt checks (missing/zero/negative values, duplicates, `data_lost`, `mapping_confidence < 0.5`), weight-source breakdown (`unit kg`, `parsed from name`, `category fallback`), aggregate mass consistency check, and per-category `3xIQR` outlier detection on `price_per_kg` and `co2e_per_kg`.
