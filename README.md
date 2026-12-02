@@ -23,11 +23,14 @@ Matklok/
 │   ├── category_waste_cost.csv          # Final waste economics & SEK/kg estimates
 │   ├── category_waste_summary.csv       # Category spend, count, CO2e, shelf-life
 │   ├── category_weight_waste_summary.csv# Category totals with physical weights
+│   ├── flagged_lines.csv                # Flagged outlier items (price/kg or CO2e/kg)
 │   ├── food-items-with-weights.csv      # Item-level transactions with weights & CO2e/kg
-│   └── gtin_shelf_life_lookup.csv       # Barcode/GTIN product lookup table
+│   ├── gtin_shelf_life_lookup.csv       # Barcode/GTIN product lookup table
+│   └── sanity_check_summary.csv         # Data quality & outlier check summary
 ├── run.py                               # Master end-to-end pipeline runner (Steps 1–3)
 ├── process_food_items.py                # Step 1: Shelf-life baselines & aggregations
 ├── estimate_item_weights.py             # Step 2: Weight extraction & CO2e intensity
+├── sanity_checks.py                     # Step 2b: Sanity checks & outlier detection
 ├── estimate_waste_cost.py               # Step 3: Food waste cost estimation (Methods A & B)
 ├── requirements.txt                     # Python package dependencies
 ├── .gitignore                           # Git ignore configuration
@@ -64,13 +67,17 @@ data/food-items-all.csv (Raw Receipts, ~45.6k items)
          │       ├── output/food-items-with-weights.csv
          │       └── output/category_weight_waste_summary.csv
          │
+         ├───▶ [Step 2b] sanity_checks.py
+         │       ├── output/sanity_check_summary.csv
+         │       └── output/flagged_lines.csv
+         │
          └───▶ [Step 3] estimate_waste_cost.py
                  └── output/category_waste_cost.csv
 ```
 
 ### Running the Full Pipeline
 
-Execute all three steps in sequence using `run.py`:
+Execute all steps in sequence using `run.py`:
 
 ```bash
 # Default: Literature-based waste rates (Method A)
@@ -87,6 +94,7 @@ Each step can also be run as an independent module:
 ```bash
 python3 process_food_items.py
 python3 estimate_item_weights.py
+python3 sanity_checks.py
 python3 estimate_waste_cost.py --method literature
 ```
 
@@ -105,6 +113,10 @@ Because grocery receipts frequently log items in pieces (`st`) rather than weigh
 2. **Regex Parsing**: Extracts package sizes directly from product names (e.g., `"Yoghurt 500g"` ➔ `0.5 kg`, `"Mjölk 1.5L"` ➔ `1.5 kg`).
 3. **Category Fallbacks**: Uses default piece weights per food category for unlabelled items.
 - **Outputs**: `output/food-items-with-weights.csv`, `output/category_weight_waste_summary.csv`
+
+### 🛡️ Step 2b: Sanity Checks & Outlier Detection (`sanity_checks.py`)
+Performs rule-based data quality checks and per-category `3×IQR` outlier detection on `price_per_kg` and `co2e_per_kg`. This step is report-only and leaves all downstream rows intact.
+- **Outputs**: `output/sanity_check_summary.csv`, `output/flagged_lines.csv`
 
 ### 3️⃣ Step 3: Food Waste Cost Calculation (`estimate_waste_cost.py`)
 Calculates wasted food volume, lost value, and unit costs:

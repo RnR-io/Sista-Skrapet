@@ -1,0 +1,21 @@
+check,lines
+total raw lines,45624
+missing quantity,0
+missing line_price_sek,0
+missing co2e_kg,0
+negative line_price_sek,13
+zero line_price_sek,12
+zero quantity,7
+zero co2e_kg,21
+duplicate rows (excl. item_id),309
+data_lost == true,969
+mapping_confidence < 0.5,642
+non-food lines (CAT_-1) excluded,1302
+food lines,44322
+estimated weight <= 0 (food),6
+weight source: unit kg,22460
+weight source: parsed from name,2361
+weight source: category fallback,19501
+outlier price_per_kg (3xIQR within category),1287
+outlier co2e_per_kg (3xIQR within category),991
+aggregate: |sum of category masses - total mass| < 1e-6,1

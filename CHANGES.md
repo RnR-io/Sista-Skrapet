@@ -2,6 +2,17 @@
 
 ---
 
+## 2026-12-02
+
+### ADDED: sanity_checks.py (Step 2b)
+
+- Added `sanity_checks.py` for rule-based raw receipt checks (missing/zero/negative values, duplicates, `data_lost`, `mapping_confidence < 0.5`), weight-source breakdown (`unit kg`, `parsed from name`, `category fallback`), aggregate mass consistency check, and per-category `3xIQR` outlier detection on `price_per_kg` and `co2e_per_kg`.
+- Integrated `run_sanity_checks()` as **Step 2b** in `run.py` (report-only; does not remove or alter rows).
+- Added outputs `output/sanity_check_summary.csv` and `output/flagged_lines.csv`.
+- Updated `README.md` to document Step 2b and its outputs.
+
+---
+
 ## 2026-11-13
 
 ### REORGANIZATION: Repository cleanup and GitHub preparation
