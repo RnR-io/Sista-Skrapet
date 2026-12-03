@@ -37,35 +37,16 @@ Two methods for determining waste_rate are supported (select via --method):
     The raw data already contains the required columns.
 """
 
-import os
 import argparse
 import pandas as pd
 import numpy as np
-
-def _resolve_input_path(path, default_subfolder='output'):
-    """Resolves input file path, checking given path, default subfolder, or root."""
-    if os.path.exists(path):
-        return path
-    candidate = os.path.join(default_subfolder, path)
-    if os.path.exists(candidate):
-        return candidate
-    base_candidate = os.path.basename(path)
-    if os.path.exists(base_candidate):
-        return base_candidate
-    return path
-
-def _ensure_dir(filepath):
-    """Ensures parent directory for a given file exists."""
-    dirname = os.path.dirname(filepath)
-    if dirname:
-        os.makedirs(dirname, exist_ok=True)
+from data_loading import NON_FOOD_CATEGORIES, resolve_input_path, ensure_dir
 
 # ---------------------------------------------------------------------------
 # Method A: Literature-sourced waste rates (fraction of purchased weight wasted)
 # Sources: Livsmedelsverket 2024, Naturvardsverket 2026, WRAP 2020, FAO
 # ---------------------------------------------------------------------------
 CATEGORY_WASTE_RATES = {
-    'CAT_-1': 0.00,  # Non-food / trash bags - not food waste
     'CAT_0':  0.08,  # Canned legumes - very low waste, long shelf life
     'CAT_1':  0.20,  # Bread - significant household waste (~20%)
     'CAT_2':  0.15,  # Chark/sausage - moderate, refrigerated
@@ -94,7 +75,6 @@ CATEGORY_WASTE_RATES = {
 
 # Human-readable category names for reporting
 CATEGORY_NAMES = {
-    'CAT_-1': 'Non-food / Trash bags',
     'CAT_0':  'Canned legumes',
     'CAT_1':  'Bread',
     'CAT_2':  'Chark / Sausage',
@@ -172,9 +152,12 @@ def estimate_waste_cost(
     -------
     pd.DataFrame with all original columns plus waste columns
     """
-    actual_input = _resolve_input_path(input_csv, 'output')
+    actual_input = resolve_input_path(input_csv, 'output')
     df = pd.read_csv(actual_input)
     df.columns = df.columns.str.strip()
+    assert not df['category_id'].astype(str).str.strip().isin(NON_FOOD_CATEGORIES).any(), (
+        f"Non-food categories {NON_FOOD_CATEGORIES} must be excluded before estimate_waste_cost"
+    )
 
     # --- Determine waste rates based on chosen method ---
     if waste_rates is not None:
@@ -184,7 +167,7 @@ def estimate_waste_cost(
 
     elif method == 'shelf_life':
         # Method B: derive from shelf-life data
-        actual_sl = _resolve_input_path(shelf_life_csv, 'output')
+        actual_sl = resolve_input_path(shelf_life_csv, 'output')
         sl = pd.read_csv(actual_sl)
         sl.columns = sl.columns.str.strip()
         sl_map = dict(zip(sl['category_id'], sl['expected_days_remaining_baseline']))
@@ -221,9 +204,10 @@ def estimate_waste_cost(
 
     # Sort by waste_spend_sek descending
     df = df.sort_values('waste_spend_sek', ascending=False)
-    _ensure_dir(output_csv)
-    df.to_csv(output_csv, index=False)
-    print(f"Waste cost estimate saved to: {output_csv}")
+    if output_csv is not None:
+        ensure_dir(output_csv)
+        df.to_csv(output_csv, index=False)
+        print(f"Waste cost estimate saved to: {output_csv}")
 
     # --- Summary printout ---
     total_waste_kg    = df['waste_kg'].sum()

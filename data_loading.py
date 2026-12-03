@@ -1,0 +1,100 @@
+"""
+data_loading.py
+---------------
+Shared data-loading helper for the Matklok pipeline.
+Loads raw receipt items and excludes non-food categories (CAT_-1) at one
+centralized entry point.
+"""
+
+import os
+import pandas as pd
+
+NON_FOOD_CATEGORIES = ['CAT_-1']
+BARCODE_DTYPES = {
+    'source_barcode_or_article_id': str,
+    'gtin': str,
+    'gtin_barcode': str,
+}
+
+
+def resolve_input_path(path, default_subfolder='data'):
+    """Resolves input file path, checking given path, default subfolder, or root."""
+    if os.path.exists(path):
+        return path
+    candidate = os.path.join(default_subfolder, path)
+    if os.path.exists(candidate):
+        return candidate
+    base_candidate = os.path.basename(path)
+    if os.path.exists(base_candidate):
+        return base_candidate
+    return path
+
+
+def ensure_dir(filepath):
+    """Ensures parent directory for a given file exists."""
+    dirname = os.path.dirname(filepath)
+    if dirname:
+        os.makedirs(dirname, exist_ok=True)
+
+
+def load_raw_items(path='data/food-items-all.csv'):
+    """Loads the raw receipt CSV and normalizes column headers."""
+    actual_path = resolve_input_path(path, 'data')
+    print(f"Loading dataset from: {actual_path}")
+    try:
+        df = pd.read_csv(
+            actual_path, sep=None, engine='python', encoding='utf-8-sig', dtype=BARCODE_DTYPES
+        )
+    except Exception:
+        df = pd.read_csv(actual_path, dtype=BARCODE_DTYPES)
+
+    df.columns = df.columns.str.strip().str.replace('\ufeff', '')
+    return df
+
+
+def load_food_items(path='data/food-items-all.csv'):
+    """
+    Reads the raw receipt dataset and excludes rows whose category
+    (livsmedel_id / category_id) belongs to NON_FOOD_CATEGORIES.
+    Logs the number of rows, spend (SEK), and weight dropped.
+    """
+    df = load_raw_items(path)
+
+    cat_col = next(
+        (c for c in ['livsmedel_id', 'category_id', 'Category_ID', 'category'] if c in df.columns),
+        None,
+    )
+    if cat_col is None:
+        return df
+
+    cats = df[cat_col].astype(str).str.strip()
+    mask_drop = cats.isin(NON_FOOD_CATEGORIES)
+
+    n_dropped = int(mask_drop.sum())
+    price_col = next((c for c in ['line_price_sek', 'price', 'price_sek'] if c in df.columns), None)
+    dropped_spend = (
+        float(pd.to_numeric(df.loc[mask_drop, price_col], errors='coerce').fillna(0.0).sum())
+        if price_col is not None
+        else 0.0
+    )
+
+    if 'estimated_total_weight_kg' in df.columns:
+        dropped_weight = float(
+            pd.to_numeric(df.loc[mask_drop, 'estimated_total_weight_kg'], errors='coerce').fillna(0.0).sum()
+        )
+    else:
+        qty_col = next((c for c in ['quantity', 'Quantity', 'qty'] if c in df.columns), None)
+        unit_col = next((c for c in ['unit', 'Unit'] if c in df.columns), None)
+        if qty_col is not None and unit_col is not None:
+            qty_vals = pd.to_numeric(df.loc[mask_drop, qty_col], errors='coerce').fillna(0.0)
+            is_kg = df.loc[mask_drop, unit_col].astype(str).str.strip().str.lower().eq('kg')
+            dropped_weight = float(qty_vals.where(is_kg, 0.0).sum())
+        else:
+            dropped_weight = 0.0
+
+    print(
+        f"Excluded {n_dropped} non-food rows ({', '.join(NON_FOOD_CATEGORIES)}): "
+        f"{dropped_spend:.2f} SEK, {dropped_weight:.2f} kg (kg-unit weight)"
+    )
+
+    return df.loc[~mask_drop].copy()

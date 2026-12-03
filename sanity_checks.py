@@ -2,8 +2,8 @@
 sanity_checks.py
 ----------------
 Step 2b of the Matklok pipeline: rule-based sanity checks and per-category
-outlier detection on the raw receipt data. Reports only -- it does NOT remove
-or change any rows, so all downstream results stay on the same 44,322 food lines.
+outlier detection on the filtered food receipt data. Reports only -- it does NOT
+remove or change any rows, so all downstream results stay on the same food lines.
 
 Outputs
 -------
@@ -14,15 +14,16 @@ Outputs
 import os
 import pandas as pd
 import numpy as np
+from data_loading import (
+    NON_FOOD_CATEGORIES,
+    BARCODE_DTYPES,
+    load_raw_items,
+    load_food_items,
+    resolve_input_path,
+    ensure_dir,
+)
 
 IQR_FACTOR = 3.0  # wide fence: catch gross errors, not natural skew
-
-
-def _resolve(path):
-    for p in (path, os.path.join('data', path), os.path.join('output', path), os.path.basename(path)):
-        if os.path.exists(p):
-            return p
-    return path
 
 
 def run_sanity_checks(
@@ -31,10 +32,17 @@ def run_sanity_checks(
     output_summary='output/sanity_check_summary.csv',
     output_flagged='output/flagged_lines.csv',
 ):
-    raw = pd.read_csv(_resolve(input_csv), encoding='utf-8-sig')
-    raw.columns = raw.columns.str.strip()
+    # Count raw lines and excluded non-food (CAT_-1) lines for reporting
+    raw = load_raw_items(input_csv)
+    cat_col = next(
+        (c for c in ['livsmedel_id', 'category_id', 'Category_ID', 'category'] if c in raw.columns),
+        'livsmedel_id',
+    )
+    non_food_count = int(raw[cat_col].astype(str).str.strip().isin(NON_FOOD_CATEGORIES).sum())
 
-    num = {c: pd.to_numeric(raw[c], errors='coerce')
+    # Analyse the same filtered food dataset used by the pipeline
+    food_raw = load_food_items(input_csv)
+    num = {c: pd.to_numeric(food_raw[c], errors='coerce')
            for c in ['quantity', 'line_price_sek', 'co2e_kg']}
     rows = []
 
@@ -48,18 +56,20 @@ def run_sanity_checks(
     add('zero line_price_sek', (num['line_price_sek'] == 0).sum())
     add('zero quantity', (num['quantity'] == 0).sum())
     add('zero co2e_kg', (num['co2e_kg'] == 0).sum())
-    add('duplicate rows (excl. item_id)', raw.drop(columns='item_id').duplicated().sum())
-    add('data_lost == true', raw['data_lost'].astype(str).str.lower().eq('true').sum())
+    add('duplicate rows (excl. item_id)', food_raw.drop(columns='item_id').duplicated().sum())
+    add('data_lost == true', food_raw['data_lost'].astype(str).str.lower().eq('true').sum())
     add('mapping_confidence < 0.5',
-        (pd.to_numeric(raw['mapping_confidence'], errors='coerce') < 0.5).sum())
+        (pd.to_numeric(food_raw['mapping_confidence'], errors='coerce') < 0.5).sum())
+    add('non-food lines (CAT_-1) excluded', non_food_count)
 
     # Derived quantities need the weight output (Step 2); skip if not available yet
-    wpath = _resolve(weights_csv)
+    wpath = resolve_input_path(weights_csv, 'output')
     flagged = pd.DataFrame()
     if os.path.exists(wpath):
-        d = pd.read_csv(wpath)
-        add('non-food lines (CAT_-1) excluded', (d['category_id'] == 'CAT_-1').sum())
-        f = d[d['category_id'] != 'CAT_-1'].copy()
+        f = pd.read_csv(wpath, dtype=BARCODE_DTYPES)
+        assert not f['category_id'].astype(str).str.strip().isin(NON_FOOD_CATEGORIES).any(), (
+            f"Unexpected non-food categories {NON_FOOD_CATEGORIES} found in {wpath}"
+        )
         add('food lines', len(f))
         add('estimated weight <= 0 (food)', (f['estimated_total_weight_kg'] <= 0).sum())
 
@@ -102,12 +112,10 @@ def run_sanity_checks(
         print("Weights file not found -- run Step 2 first for derived checks.")
 
     summary = pd.DataFrame(rows)
-    if os.path.dirname(output_summary):
-        os.makedirs(os.path.dirname(output_summary), exist_ok=True)
+    ensure_dir(output_summary)
     summary.to_csv(output_summary, index=False)
     if len(flagged):
-        if os.path.dirname(output_flagged):
-            os.makedirs(os.path.dirname(output_flagged), exist_ok=True)
+        ensure_dir(output_flagged)
         flagged.sort_values('price_per_kg', ascending=False).to_csv(output_flagged, index=False)
     print(summary.to_string(index=False))
     print(f"Saved: {output_summary}, {output_flagged}")
