@@ -55,3 +55,4 @@ venv.bak/
 *.tar.bz2
 *.tgz
 
+sim_output/
