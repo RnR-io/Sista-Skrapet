@@ -30,6 +30,16 @@ def is_liquid(df, name_col='raw_name', cat_col='livsmedel_id'):
     names = df[name_col].astype(str).str.lower()
     cats = df[cat_col].astype(str).str.strip()
     return cats.isin(LIQUID_CATEGORIES) | names.str.contains(LIQUID_PATTERN, regex=True)
+
+def is_liquid_lines(names, units, categories):
+    """Per-line version of is_liquid for the simulation: same rules, plus unit 'l'.
+    Takes three equally long sequences and returns a list of bools."""
+    df = pd.DataFrame({'raw_name': list(names), 'livsmedel_id': list(categories)})
+    by_rule = is_liquid(df).to_numpy()
+    by_unit = pd.Series(list(units)).astype(str).str.strip().str.lower().eq('l').to_numpy()
+    return list(by_rule | by_unit)
+
+
 BARCODE_DTYPES = {
     'source_barcode_or_article_id': str,
     'gtin': str,

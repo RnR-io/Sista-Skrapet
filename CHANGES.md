@@ -2,6 +2,17 @@
 
 ---
 
+## 2026-12-08
+
+### ADDED: Lagom Mat experiment on top of the simulated validation
+
+- Added `run_lagom_mat.py` and the `lagom_mat/` package (`nudge.py`, `estimates.py`, `cards.py`, `compare.py`, `viewer.py`), plus the browser simulator and a hand-over briefing.
+- `simulate_households.py` gets `--card-weeks`, `--scenario` and `--buy-less`. Without `--card-weeks` it works as before, apart from solid food only and a default of 9.7 kg solid food per person and week.
+- `data_loading.py` gets `is_liquid_lines()` (reuses `is_liquid`, adds unit `l`). `requirements.txt` adds scipy.
+- No pipeline step (1, 2, 2b, 3) is changed. All outputs are simulated and go to `sim_output/` (ignored).
+
+---
+
 ## 2026-12-02
 
 ### FIXED: Preserve string IDs and deduplicate gtin_shelf_life_lookup.csv
