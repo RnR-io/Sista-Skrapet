@@ -10,6 +10,26 @@ import os
 import pandas as pd
 
 NON_FOOD_CATEGORIES = ['CAT_-1']
+
+# Solid-only mode: drop drinks and milk-type liquids, so totals compare with
+# Naturvardsverket's solid food-waste figure (liquids poured down the drain
+# are reported separately). Switch on with run.py --solid-only.
+EXCLUDE_LIQUIDS = False
+LIQUID_CATEGORIES = ['CAT_9']  # Beverages
+LIQUID_PATTERN = (
+    r'juice|(?<![a-zåäö])saft(?!ig)|smoothie|cider|nektar(?!in)|'
+    r'(?<![a-zåäö])l[äa]sk|dryck|vatten(?!melon)|'
+    r'filmj[öo]lk|(?<!kokos)mj[öo]lk(?!choklad|fri)|stdmj|lantm'
+)
+
+
+def is_liquid(df, name_col='raw_name', cat_col='livsmedel_id'):
+    """True for drinks and drinkable dairy: all Beverages plus lines whose
+    name matches LIQUID_PATTERN (milk, oat drink, juice, soft drinks).
+    Yoghurt, cream, creme fraiche and sauces count as solid."""
+    names = df[name_col].astype(str).str.lower()
+    cats = df[cat_col].astype(str).str.strip()
+    return cats.isin(LIQUID_CATEGORIES) | names.str.contains(LIQUID_PATTERN, regex=True)
 BARCODE_DTYPES = {
     'source_barcode_or_article_id': str,
     'gtin': str,
@@ -97,4 +117,11 @@ def load_food_items(path='data/food-items-all.csv'):
         f"{dropped_spend:.2f} SEK, {dropped_weight:.2f} kg (kg-unit weight)"
     )
 
-    return df.loc[~mask_drop].copy()
+    df = df.loc[~mask_drop].copy()
+
+    if EXCLUDE_LIQUIDS:
+        liq = is_liquid(df, cat_col=cat_col)
+        print(f"Solid-only mode: excluded {int(liq.sum())} liquid rows")
+        df = df.loc[~liq].copy()
+
+    return df
