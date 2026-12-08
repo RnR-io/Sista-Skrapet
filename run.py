@@ -52,5 +52,12 @@ if __name__ == '__main__':
         choices=['literature', 'shelf_life'],
         help='Waste rate method for step 3: "literature" (default) or "shelf_life" (data-driven).'
     )
+    parser.add_argument(
+        '--solid-only', action='store_true',
+        help='Drop drinks and milk-type liquids (see data_loading.is_liquid).'
+    )
     args = parser.parse_args()
+    if args.solid_only:
+        import data_loading
+        data_loading.EXCLUDE_LIQUIDS = True
     run_pipeline(method=args.method)
