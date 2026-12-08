@@ -237,7 +237,7 @@ python3 run_lagom_mat.py --trials 30           # share of trials in which each m
 python3 run_lagom_mat.py --trials 30 --buy-less 0
 ```
 
-Details, assumptions and results are in [`lagom_mat/README.md`](lagom_mat/README.md). A hand-over briefing is in [`lagom_mat/SIMULATION_BRIEFING.md`](lagom_mat/SIMULATION_BRIEFING.md), and the browser version of the agent-based simulator is `lagom_mat/browser_simulator/lagom-mat-simulator.html`.
+Details, assumptions and results are in [`lagom_mat/README.md`](lagom_mat/README.md). A hand-over briefing is in [`lagom_mat/SIMULATION_BRIEFING.md`](lagom_mat/SIMULATION_BRIEFING.md), the browser version of the agent-based simulator is `lagom_mat/browser_simulator/lagom-mat-simulator.html`, and example outputs (simulated) are in `lagom_mat/examples/`: `lagom-mat-trial-viewer.html` and `cards.html`. Open them in a browser.
 
 ## 🗺️ Roadmap & Next Steps
 
