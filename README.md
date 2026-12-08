@@ -224,6 +224,21 @@ The model supports two selectable calculation methods via `--method`:
 
 ---
 
+---
+
+## 🧪 Lagom Mat experiment (simulated)
+
+`run_lagom_mat.py` simulates the Lagom Mat Phase 2 trial end to end on top of `simulate_households.py`: households, receipts, the unchanged pipeline, the household response to the weekly card, bin logs, surveys, the card itself and an effect test. **All data is simulated**, so it tests the trial design and not real households. Only solid food is counted (`data_loading.is_liquid_lines`).
+
+```bash
+pip install -r requirements.txt                # adds scipy for the effect test
+python3 run_lagom_mat.py                       # one trial, cards and trial viewer in sim_output/lagom_mat/experiment/
+python3 run_lagom_mat.py --trials 30           # share of trials in which each measure detects the card
+python3 run_lagom_mat.py --trials 30 --buy-less 0
+```
+
+Details, assumptions and results are in [`lagom_mat/README.md`](lagom_mat/README.md). A hand-over briefing is in [`lagom_mat/SIMULATION_BRIEFING.md`](lagom_mat/SIMULATION_BRIEFING.md), and the browser version of the agent-based simulator is `lagom_mat/browser_simulator/lagom-mat-simulator.html`.
+
 ## 🗺️ Roadmap & Next Steps
 
 - [x] Hook `estimate_waste_cost.py` into `run.py` as Step 3

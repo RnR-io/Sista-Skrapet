@@ -38,7 +38,13 @@ Usage
 -----
     python simulate_households.py                    # 200 households, 12 weeks
     python simulate_households.py --households 400 --weeks 12 --seed 7
-    python simulate_households.py --kg-per-person-week 9   # low end of the researched range
+    python simulate_households.py --kg-per-person-week 7.3 # low end of the researched range, solid food
+    python simulate_households.py --households 120 --weeks 8 --card-weeks 4   # with the Lagom Mat card
+
+Solid food only: liquids (milk, plant drinks, juice, water, soft drinks; data_loading.is_liquid_lines)
+are bought and appear on the receipts, but they are not part of the waste truth, the
+validation or the purchase target, because the experiment only counts solid food.
+For the full experiment (cards, effect test, repeated trials) use run_lagom_mat.py.
 
 Outputs (all under --out, default sim_output/)
 -------
@@ -61,7 +67,7 @@ import uuid
 import numpy as np
 import pandas as pd
 
-from data_loading import load_raw_items, ensure_dir, NON_FOOD_CATEGORIES
+from data_loading import load_raw_items, ensure_dir, NON_FOOD_CATEGORIES, is_liquid_lines
 from process_food_items import process_food_items_dataset
 from estimate_item_weights import estimate_food_item_weights
 from estimate_waste_cost import estimate_waste_cost, CATEGORY_NAMES
@@ -167,11 +173,19 @@ def draw_households(rng, n):
 # Main simulation
 # ---------------------------------------------------------------------------
 
-def simulate(n_households=200, weeks=12, kg_per_person_week=12.0, seed=42,
-             real_csv='data/food-items-all.csv', out='sim_output'):
+def simulate(n_households=200, weeks=12, kg_per_person_week=9.7, seed=42,
+             real_csv='data/food-items-all.csv', out='sim_output', card_weeks=0,
+             scenario='central', buy_less=0.5):
+    """
+    kg_per_person_week is SOLID food bought per person and week (liquids excluded).
+    card_weeks > 0 turns on the Lagom Mat experiment: the last card_weeks weeks are card
+    weeks, households in the card arm respond to the card (lagom_mat/nudge.py), and bin
+    logs and follow-up surveys are written to experiment/.
+    buy_less: share of the food a household no longer wastes that it also no longer buys.
+    """
     rng = np.random.default_rng(seed)
     paths = {k: os.path.join(out, k) for k in
-             ['receipts', 'truth', 'survey', 'pipeline', 'validation', 'handoff_mc_matklok']}
+             ['receipts', 'truth', 'survey', 'pipeline', 'validation', 'handoff_mc_matklok', 'experiment']}
     for p in paths.values():
         os.makedirs(p, exist_ok=True)
 
@@ -187,6 +201,8 @@ def simulate(n_households=200, weeks=12, kg_per_person_week=12.0, seed=42,
     templates = real[ok].reset_index(drop=True)
     templates['unit_l'] = templates['unit'].astype(str).str.lower().str.strip()
     templates['is_nonfood'] = templates['livsmedel_id'].isin(NON_FOOD_CATEGORIES)
+    templates['is_liquid'] = is_liquid_lines(templates['raw_name'], templates['unit'], templates['livsmedel_id'])
+    templates['is_solid_food'] = ~templates['is_nonfood'] & ~templates['is_liquid']
 
     # True unit weight per product (consistent across all its purchases)
     cat_bias = {c: float(lognormal(rng, SD_CATEGORY_PIECE_BIAS)) for c in PIECE_WEIGHT_KG}
@@ -212,11 +228,22 @@ def simulate(n_households=200, weeks=12, kg_per_person_week=12.0, seed=42,
 
     # --- 2. Households, shopping trips and receipt lines -------------------
     hh = draw_households(rng, n_households)
+    response, red_of = None, {}
+    if card_weeks > 0:
+        from lagom_mat.nudge import simulate_response, params as nudge_params
+        nudge_p = nudge_params(scenario)
+        response = simulate_response(hh, weeks, card_weeks, rng, nudge_p)
+        red_of = {(r.household_id, r.week): r.reduction for r in response.itertuples(index=False)}
+    arm_of = dict(zip(hh['household_id'], hh['arm']))
+    # expected avoidable share of solid purchases, used to turn a cut in waste into a cut in shopping
+    avoid_share = AVOIDABLE_KG_PER_PERSON_YEAR / 52.0 / kg_per_person_week
     start = pd.Timestamp('2026-01-05')   # a Monday
     lines = []
     for h in hh.itertuples(index=False):
         for w in range(weeks):
             target = kg_per_person_week * h.size * float(lognormal(rng, 0.30))
+            # expected value, not whole products, so the cut is not exaggerated
+            target *= 1 - buy_less * red_of.get((h.household_id, w + 1), 0.0) * avoid_share
             n_trips = 1 + rng.poisson(1.0)
             days = np.sort(rng.choice(7, size=n_trips, replace=n_trips > 7))
             for d in days:
@@ -226,7 +253,7 @@ def simulate(n_households=200, weeks=12, kg_per_person_week=12.0, seed=42,
                 bought = 0.0
                 while bought < target / n_trips:
                     t = templates.iloc[int(rng.choice(template_idx))]
-                    bought += t['true_kg']
+                    bought += t['true_kg'] if t['is_solid_food'] else 0.0   # target is solid food
                     lines.append({
                         'household_id': h.household_id, 'week': w + 1, 'receipt_id': receipt_id,
                         'transaction_date': ts.strftime('%Y-%m-%d %H:%M:%S'), 'template': t,
@@ -248,12 +275,12 @@ def simulate(n_households=200, weeks=12, kg_per_person_week=12.0, seed=42,
             'livsmedel_id': cat, 'product_catalog_id': t.get('product_catalog_id'),
             'mapping_confidence': t.get('mapping_confidence'), 'classification_method': t.get('classification_method'),
             'data_lost': 'false', 'co2e_kg': t['co2e_kg'], 'rise_version': t.get('rise_version'),
-            'household_id': hid,
+            'household_id': hid, 'week': ln['week'], 'arm': arm_of[hid],
         })
         base_days = SHELF_LIFE_DAYS.get(cat, 14)
         truth_rows.append({
             'item_id': item_id, 'household_id': hid, 'week': ln['week'], 'category_id': cat,
-            'is_nonfood': t['is_nonfood'], 'transaction_date': ln['transaction_date'],
+            'is_nonfood': t['is_nonfood'], 'is_liquid': t['is_liquid'], 'transaction_date': ln['transaction_date'],
             'true_weight_kg': t['true_kg'],
             'true_weight_source': 'unit kg' if t['unit_l'] == 'kg' else truth_source[t['raw_name']],
             'true_shelf_life_days': 0 if t['is_nonfood'] else max(1.0, base_days * float(lognormal(rng, SD_SHELF_LIFE))),
@@ -264,7 +291,7 @@ def simulate(n_households=200, weeks=12, kg_per_person_week=12.0, seed=42,
     truth = pd.DataFrame(truth_rows)
 
     # --- 3. True avoidable waste (independent of Method A and B) ----------
-    food = ~truth['is_nonfood']
+    food = ~truth['is_nonfood'] & ~truth['is_liquid']   # solid food only; liquids are poured away
     size_mult = truth['hh_size'].clip(upper=4).map(PER_PERSON_WASTE)
     lin = (1.0 * np.log(7.0 / truth['true_shelf_life_days'].clip(lower=1))
            + SD_HOUSEHOLD_LEVEL * truth['hh_z'] + np.log(size_mult)
@@ -284,8 +311,11 @@ def simulate(n_households=200, weeks=12, kg_per_person_week=12.0, seed=42,
         lo, hi = (mid, hi) if total_waste(mid) < target_kg else (lo, mid)
     p = 1 / (1 + np.exp(-((lo + hi) / 2 + lin)))
     truth['true_wasted_share'] = np.where(food, (u < p) * partial, 0.0)
+    if card_weeks > 0:   # households in the card arm waste less in card weeks
+        red = np.array([red_of.get((h, w), 0.0) for h, w in zip(truth['household_id'], truth['week'])])
+        truth['true_wasted_share'] = np.clip(truth['true_wasted_share'] * (1 - red), 0, 1)
     truth['true_avoidable_waste_kg'] = truth['true_weight_kg'] * truth['true_wasted_share']
-    truth['true_inedible_kg'] = truth['true_weight_kg'] * truth['category_id'].map(INEDIBLE_SHARE).fillna(0.0)
+    truth['true_inedible_kg'] = np.where(food, truth['true_weight_kg'] * truth['category_id'].map(INEDIBLE_SHARE).fillna(0.0), 0.0)
     truth['true_waste_sek'] = truth['price_sek'] * truth['true_wasted_share']
     truth['true_waste_co2e_kg'] = truth['co2e_kg'] * truth['true_wasted_share']
 
@@ -298,6 +328,22 @@ def simulate(n_households=200, weeks=12, kg_per_person_week=12.0, seed=42,
     hh = hh.merge(weekly_true, on='household_id', how='left')
     hh['true_avoidable_waste_kg_per_week'] = hh['true_avoidable_waste_kg'] / weeks
     hh.to_csv(os.path.join(paths['truth'], 'households.csv'), index=False)
+
+    # --- 3b. Lagom Mat experiment: response, bin logs, follow-up surveys ---
+    if card_weeks > 0:
+        from lagom_mat.nudge import make_bin_logs, make_followup_surveys
+        ex = paths['experiment']
+        thw = (truth[food].groupby(['household_id', 'week'], as_index=False)
+               .agg(true_avoidable_kg=('true_avoidable_waste_kg', 'sum'), true_inedible_kg=('true_inedible_kg', 'sum'),
+                    true_waste_sek=('true_waste_sek', 'sum'), true_purchased_kg=('true_weight_kg', 'sum')))
+        thw = thw.merge(response, on=['household_id', 'week'], how='right').fillna(
+            {'true_avoidable_kg': 0.0, 'true_inedible_kg': 0.0, 'true_waste_sek': 0.0, 'true_purchased_kg': 0.0})
+        thw = thw.merge(hh[['household_id', 'arm', 'size']], on='household_id')
+        thw.to_csv(os.path.join(ex, 'truth_household_week.csv'), index=False)
+        make_bin_logs(thw, response, rng).to_csv(os.path.join(ex, 'bin_logs.csv'), index=False)
+        wk_s, exit_s = make_followup_surveys(hh, response, rng, nudge_p)
+        wk_s.to_csv(os.path.join(paths['survey'], 'weekly_checkin.csv'), index=False)
+        exit_s.to_csv(os.path.join(paths['survey'], 'exit_survey.csv'), index=False)
 
     # --- 4. Entry survey (Hugo's questions and answer logic) --------------
     s_rows = []
@@ -441,7 +487,9 @@ def simulate(n_households=200, weeks=12, kg_per_person_week=12.0, seed=42,
         '**All data here is simulated.** It shows whether the pipeline runs end to end and how well it',
         'recovers known inputs under the stated assumptions. It is not evidence about real households.',
         '',
-        f'Settings: {n_households} households, {weeks} weeks, {kg_per_person_week} kg food bought per person per week, seed {seed}.',
+        f'Settings: {n_households} households, {weeks} weeks ({card_weeks} with the Lagom Mat card), '
+        f'{kg_per_person_week} kg solid food bought per person per week, seed {seed}. '
+        'Liquids (milk, plant drinks, juice, water, soft drinks) are bought but left out of the waste truth and validation.',
         f'Receipt lines: {len(receipts):,} ({int(food.sum()):,} food lines). True avoidable waste calibrated to '
         f'{AVOIDABLE_KG_PER_PERSON_YEAR:g} kg per person per year.',
         '',
@@ -495,7 +543,9 @@ def simulate(n_households=200, weeks=12, kg_per_person_week=12.0, seed=42,
                  '- `handoff_mc_matklok/expiry_notifications.csv`: one predicted expiry date and notification day per item.',
                  '- `handoff_mc_matklok/household_weekly_estimates.csv`: estimated purchases and waste (kg, SEK, CO2e) per household and week, Method A and B.',
                  '- `handoff_mc_matklok/parameters_for_simulator.csv`: SEK and CO2e per kg of waste from the real data, to replace the national averages in the Lagom Mat simulator.',
-                 '', 'Exit-survey answers and the response to nudges are simulated in the Lagom Mat simulator, not here.']
+                 '', ('Card response, bin logs, weekly check-in and exit survey: see experiment/ and survey/ '
+                      '(run_lagom_mat.py).' if card_weeks > 0 else
+                      'Exit-survey answers and the response to nudges: run with --card-weeks or use run_lagom_mat.py.')]
     with open(os.path.join(paths['validation'], 'summary.md'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines_md) + '\n')
     print('\n'.join(lines_md))
@@ -506,10 +556,16 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description='Simulated validation of the Sista Skrapet pipeline.')
     ap.add_argument('--households', type=int, default=200)
     ap.add_argument('--weeks', type=int, default=12)
-    ap.add_argument('--kg-per-person-week', type=float, default=12.0,
-                    help='Food bought per person per week incl. bought drinks (range 9-15; Livsmedelsverket 2024, SCB 2025)')
+    ap.add_argument('--kg-per-person-week', type=float, default=9.7,
+                    help='SOLID food bought per person per week. 9.7 = 12 kg incl. drinks (range 9-15; '
+                         'Livsmedelsverket 2024, SCB 2025) minus liquids, 19 %% of purchased mass in the real receipts')
+    ap.add_argument('--card-weeks', type=int, default=0,
+                    help='Lagom Mat experiment: number of final weeks with the weekly card (0 = validation only)')
+    ap.add_argument('--scenario', default='central', choices=['pessimistic', 'central', 'optimistic'])
+    ap.add_argument('--buy-less', type=float, default=0.5)
     ap.add_argument('--seed', type=int, default=42)
     ap.add_argument('--input', default='data/food-items-all.csv')
     ap.add_argument('--out', default='sim_output')
     a = ap.parse_args()
-    simulate(a.households, a.weeks, a.kg_per_person_week, a.seed, a.input, a.out)
+    simulate(a.households, a.weeks, a.kg_per_person_week, a.seed, a.input, a.out,
+             a.card_weeks, a.scenario, a.buy_less)

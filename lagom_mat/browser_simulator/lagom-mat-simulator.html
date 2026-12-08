@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lagom Mat Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a research tool for a student team and their supervisors
+   IDEA the Lagom Mat weekly card itself, deep green with gold figures
+   PICTURE weekly waste per household, card vs control, plus a grid of every simulated household
+   COLOUR deep green band, white ground, gold figures, green card line, grey control
+   TYPE Inter Tight + Inter
+   LAYOUT green header with live figures; controls left, charts right; stacks below 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1712);--ink:light-dark(#10231b,#e6efe9);--ink2:light-dark(#56655d,#9fb0a7);--line:light-dark(#e2e8e4,#1f3029);--panel:light-dark(#f3f7f4,#11211a);--band:light-dark(#0e3b2c,#0a2a1f);--gold:#e6b84a;--card:light-dark(#1d7a4f,#45c487);--ctrl:light-dark(#8a9490,#7f8a85);--pale:light-dark(#d9e7df,#1c3a2d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hd{background:var(--band);color:#f2f6f3}
+.hd h1{font-size:clamp(30px,4vw,46px);color:#fff;text-wrap:balance}
+.hd .find{font-size:clamp(17px,1.6vw,20px);max-width:62ch;margin:12px 0 0;color:#dfe9e3;text-wrap:pretty}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:12px 28px;margin-top:26px;border-top:1px solid #ffffff2a;padding-top:20px}
+.figs b{display:block;font:700 clamp(28px,3.2vw,40px)/1.05 "Inter Tight",sans-serif;color:var(--gold)}
+.figs span{display:block;font-size:14px;color:#cddad3;margin-top:4px}
+.sample{font-size:13px;color:#b9cbc1;margin-top:16px}
+</style>
+<header class="band hd">
+ <div class="wrap">
+  <h1>Lagom Mat Phase 2: what would the weekly card do?</h1>
+  <p class="find" id="finding">Simulating households…</p>
+  <div class="figs">
+   <div><b class="num" id="fMeas">…</b><span id="fMeasL">measured effect on waste</span></div>
+   <div><b class="num" id="fTrue">…</b><span>true effect on avoidable waste (known only in a simulation)</span></div>
+   <div><b class="num" id="fRead">…</b><span id="fReadL">households still reading the card</span></div>
+   <div><b class="num" id="fSave">…</b><span id="fSaveL">saved per household over the trial</span></div>
+  </div>
+  <p class="sample">Simulated households, not pilot data. Waste levels from Naturvårdsverket; dropout from Hartikainen et al.; habit and backsliding pattern from Allcott and Rogers. Effect sizes are scenarios.</p>
+ </div>
+</header>
+
+<style>
+.main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.main{grid-template-columns:330px minmax(0,1fr)}}
+.ctl{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;align-self:start}
+@media(min-width:900px){.ctl{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+.ctl h3{font-size:17px;margin:18px 0 8px}.ctl h3:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;min-height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font:500 14px Inter,sans-serif;padding:6px 10px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+.row{margin:10px 0}
+.row label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--ink2)}
+.row label output{color:var(--ink);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--card);height:28px;margin:2px 0}
+.tg{display:flex;align-items:center;gap:10px;font-size:14px;min-height:36px;cursor:pointer}
+.tg input{width:20px;height:20px;accent-color:var(--card)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btn{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--band);background:var(--band);color:#fff;font:600 14px Inter,sans-serif;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border-color:var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+details.adv summary{cursor:pointer;font:600 15px "Inter Tight",sans-serif;margin-top:16px;min-height:32px}
+.hint{font-size:13px;color:var(--ink2);margin:2px 0 0}
+.hb{margin:-4px 0 10px;line-height:1.35}
+</style>
+<main class="band">
+<div class="wrap main">
+ <aside class="ctl" aria-label="Scenario controls">
+  <h3>Scenario</h3>
+  <div class="seg" id="preset">
+   <button data-p="pess" aria-pressed="false">Pessimistic</button>
+   <button data-p="central" aria-pressed="true">Central</button>
+   <button data-p="opt" aria-pressed="false">Optimistic</button>
+  </div>
+  <p class="hint">Sets how strongly and how long households respond.</p>
+
+  <h3>Study design</h3>
+  <div class="row"><label>Households drawn from</label>
+   <div class="seg" id="area"><button data-v="hjorthagen">Hjorthagen-Värtahamnen</button><button data-v="stockholm">Stockholm city</button></div>
+   <p class="hint" id="areaNote"></p></div>
+  <div class="row"><label for="appShare">Matklok app users in the area <output id="o_appShare"></output></label><input type="range" id="appShare" min="0.02" max="0.4" step="0.01"></div>
+  <label class="tg"><input type="checkbox" id="selection"> Keen households sign up more (self-selection)</label>
+  <div class="row"><label for="nPerArm">Households per group <output id="o_nPerArm"></output></label><input type="range" id="nPerArm" min="10" max="300" step="5"></div>
+  <div class="row"><label for="weeksCard">Weeks with the card <output id="o_weeksCard"></output></label><input type="range" id="weeksCard" min="2" max="12" step="1"></div>
+  <div class="row"><label for="weeksBase">Historical baseline weeks <output id="o_weeksBase"></output></label><input type="range" id="weeksBase" min="1" max="8" step="1"></div>
+  <label class="tg"><input type="checkbox" id="useBaseline"> Compare each household with its own baseline</label>
+  <label class="tg"><input type="checkbox" id="incentive"> 500 + 500 SEK incentive</label>
+  <div class="row"><label>What the bag measures</label>
+   <div class="seg" id="measure"><button data-v="avoidable">Edible food</button><button data-v="total">Whole bag</button><button data-v="receipts">Receipts only</button></div></div>
+  <p class="hint hb" id="measHint">Solid food only. Receipts only: the Sista Skräpet estimate, purchases × waste rate.</p>
+  <div class="row"><label>Weekly waste comes as</label>
+   <div class="seg" id="weekModel"><button data-v="smooth">Smooth amounts</button><button data-v="items">Whole products</button></div></div>
+  <p class="hint hb">Whole products: a household throws a product away or not, as in the Sista Skräpet model. Weeks get much more uneven.</p>
+
+  <h3>Card design</h3>
+  <label class="tg"><input type="checkbox" id="comparison"> Comparison with own baseline</label>
+  <label class="tg"><input type="checkbox" id="tip"> One concrete tip per week</label>
+  <label class="tg"><input type="checkbox" id="gainFraming"> Gain framing (food kept, not wasted)</label>
+  <label class="tg"><input type="checkbox" id="ranking"> Anonymous ranking vs similar households</label>
+  <label class="tg" id="apprRow"><input type="checkbox" id="approval"> Praise for households already doing well</label>
+  <p class="hint hb" id="rankHint">Shows which third a household is in. Pushes high wasters, but low wasters may relax unless praised.</p>
+  <div class="row"><label>Headline number</label>
+   <div class="seg" id="headline"><button data-v="kr">kr</button><button data-v="co2">kg CO2e</button><button data-v="both">Both</button></div></div>
+  <div class="row"><label>CO2e per kg wasted</label>
+   <div class="seg" id="co2src"><button data-v="nv">1.2 (Naturvårdsverket)</button><button data-v="receipts">1.75 (real receipts)</button></div></div>
+
+  <details class="adv">
+   <summary>Behaviour and noise</summary>
+   <div class="row"><label for="maxEffect">Lasting effect of a plain card <output id="o_maxEffect"></output></label><input type="range" id="maxEffect" min="0" max="0.4" step="0.01"></div>
+   <p class="hint hb">Waste cut by a household that reads every week.</p>
+   <div class="row"><label for="salience">Extra effect in a reading week <output id="o_salience"></output></label><input type="range" id="salience" min="0" max="1" step="0.05"></div>
+   <p class="hint hb">Short boost in weeks the card is read.</p>
+   <div class="row"><label for="openWeek1">Read the first card <output id="o_openWeek1"></output></label><input type="range" id="openWeek1" min="0.2" max="0.95" step="0.05"></div>
+   <p class="hint hb">Households that read the first card.</p>
+   <div class="row"><label for="fatigue">Card fatigue per week <output id="o_fatigue"></output></label><input type="range" id="fatigue" min="0" max="0.8" step="0.05"></div>
+   <p class="hint hb">How fast people stop reading.</p>
+   <div class="row"><label for="forget">Habit lost per unread week <output id="o_forget"></output></label><input type="range" id="forget" min="0" max="0.9" step="0.05"></div>
+   <p class="hint hb">How fast the habit fades without the card.</p>
+   <label class="tg"><input type="checkbox" id="attritionBias"> Households that ignore the card drop out more</label>
+   <p class="hint hb">Card skippers drop out more, so results look better than they are.</p>
+   <div class="row"><label for="sigmaWeek">Week-to-week noise <output id="o_sigmaWeek"></output></label><input type="range" id="sigmaWeek" min="0.2" max="0.9" step="0.05"></div>
+   <p class="hint hb">Random ups and downs in weekly waste.</p>
+   <div class="row"><label for="measErr">Bag measurement error <output id="o_measErr"></output></label><input type="range" id="measErr" min="0" max="0.5" step="0.05"></div>
+   <p class="hint hb">Error from guessing waste by how full the bag is.</p>
+   <div class="row"><label for="buyLess">Food not wasted is also not bought <output id="o_buyLess"></output></label><input type="range" id="buyLess" min="0" max="1" step="0.1"></div>
+   <p class="hint hb">Only this reaches the receipts. At 0 % receipts see nothing.</p>
+  </details>
+
+  <div class="btns">
+   <button class="btn" id="rerun">New run</button>
+   <button class="btn alt" id="reset">Reset</button>
+  </div>
+  <p class="hint">Run <span class="num" id="seedLbl">1</span>. Same settings, new households each run.</p>
+ </aside>
+
+<style>
+.panel{border-top:2px solid var(--ink);padding-top:14px;margin-bottom:34px}
+.panel h2{font-size:clamp(22px,2.2vw,28px);text-wrap:balance}
+.panel .sub{color:var(--ink2);font-size:15px;margin:6px 0 10px;max-width:70ch}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:13px Inter,sans-serif;fill:var(--ink2);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg .lab{font-weight:600}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0002;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:3}
+.tip b{display:block;font-weight:600;margin-bottom:2px}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--ink2);margin-top:6px}
+.key i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.key i.sq{width:12px;height:12px;border-radius:3px}
+</style>
+ <section aria-label="Results">
+  <div class="panel">
+   <h2 id="h1chart">Waste per household per week</h2>
+   <p class="sub" id="sub1">Mean kg per household, among households still logging. Left of the line: historical baseline. Right: weeks with the card.</p>
+   <div class="fig" id="fig1"><svg id="s1" role="img" aria-label="Weekly waste per household, card group vs control"></svg><div class="tip" id="tip1"></div></div>
+   <div class="key"><span><i style="background:var(--card)"></i>Card group</span><span><i style="background:var(--ctrl)"></i>Control group (no card)</span></div>
+  </div>
+
+
+<style>
+.fun{display:grid;gap:7px;margin:4px 0 14px}
+.fun .r{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.fun .bar{height:16px;background:var(--pale);border-radius:3px;overflow:hidden}
+.fun .bar i{display:block;height:100%;background:var(--card)}
+.fun .r.need .bar i{background:var(--gold)}
+.fun .v{text-align:right;font-variant-numeric:tabular-nums}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:12px 24px;margin-top:8px}
+.cmp b{display:block;font:700 26px/1.1 "Inter Tight",sans-serif}
+.cmp span{font-size:13px;color:var(--ink2)}
+</style>
+  <div class="panel">
+   <h2>Recruitment: from the neighbourhood to finishers</h2>
+   <p class="sub" id="funSub"></p>
+   <p class="callout" id="funCall"></p>
+   <div class="fun" id="fun"></div>
+   <p class="hint">Bar length on a log scale. Reach (60% of app users) and sign-up (15%, or 30% with the incentive) are assumptions. The figures below average 8 simulated studies with and without self-selection, so they don't jump between runs.</p>
+   <div class="cmp" id="cmp"></div>
+  </div>
+<style>
+.gridwrap{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:700px){.gridwrap{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+.hh{display:grid;gap:3px;align-content:start}
+.hh div{display:grid;gap:2px;grid-template-columns:3.2em repeat(var(--w),minmax(0,1fr));align-items:center}
+.hh .hdr span,.hh em{height:auto;background:none;font:600 12px Inter,sans-serif;font-style:normal;color:var(--ink2);text-align:center;white-space:nowrap}
+.hh em{text-align:right;padding-right:6px;font-weight:400}
+.hh .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);padding-left:3.2em;margin-top:2px}
+.hh span{height:9px;border-radius:2px;background:var(--pale)}
+.hh span.r{background:var(--card)}
+.hh span.x{background:transparent;outline:1px dashed var(--ctrl);outline-offset:-1px}
+.hh span[data-h]{cursor:pointer}
+.hh span[data-h]:hover,.hh span[data-h]:focus{outline:2px solid var(--gold);outline-offset:0}
+.hh .hdr span,.hh em{cursor:default}
+#tipG{position:fixed;max-width:260px;white-space:normal;line-height:1.45}
+.wk{display:grid;gap:8px}
+.wk .r{display:grid;grid-template-columns:4.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px}
+.wk .bar{height:14px;background:var(--pale);border-radius:3px;overflow:hidden}
+.wk .bar i{display:block;height:100%;background:var(--card);border-radius:0 3px 3px 0}
+.wk .v{text-align:right}
+</style>
+  <div class="panel">
+   <h2 id="h2grid">Card group: households (rows) by week (columns)</h2>
+   <p class="sub">Each row is one household (numbered on the left). Each column is one week (labelled on top). Rows are sorted from most to least reading. Hover or tap a cell for details.</p>
+   <div class="gridwrap">
+    <div class="hh" id="hh" aria-label="Household reading grid"></div><div class="tip" id="tipG" role="tooltip"></div>
+    <div>
+     <div class="wk" id="wk"></div>
+     <div class="key" style="margin-top:14px"><span><i class="sq" style="background:var(--card)"></i>Read the card</span><span><i class="sq" style="background:var(--pale)"></i>Did not read</span><span><i class="sq" style="outline:1px dashed var(--ctrl);outline-offset:-1px"></i>Stopped logging</span></div>
+     <p class="sub" id="gridNote"></p>
+    </div>
+   </div>
+  </div>
+
+<style>
+.cardwrap{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media(min-width:760px){.cardwrap{grid-template-columns:300px minmax(0,1fr)}}
+.lm{box-sizing:border-box;background:#fff;color:#1d2a22;border-radius:16px;width:100%;max-width:300px;padding:15px 15px 10px;box-shadow:0 2px 10px #0006;font-size:12.5px;line-height:1.35}
+.lm header{display:flex;justify-content:space-between;align-items:center}.lm .brand{font-weight:700;color:#2f6b45;letter-spacing:.05em;text-transform:uppercase;font-size:11px}
+.lm .wkp{font-size:11px;color:#5f6b63;background:#eef2ee;border-radius:10px;padding:2px 8px}
+.lm .head{font-weight:600;margin:10px 0 2px;font-size:13.5px}.lm .head.good{color:#2f6b45}
+.lm .hero b{font-size:34px;line-height:1.1;display:block}.lm .hero small{color:#5f6b63}
+.lm .chips{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 2px}.lm .chips span{background:#f2f5f2;border-radius:10px;padding:3px 7px;font-size:11px}
+.lm .sec{border-top:1px solid #edf0ed;margin-top:8px;padding-top:8px}.lm .lbl,.lm .prog small,.lm .tipx small{color:#5f6b63;font-size:11px;display:block}
+.lm .prog{display:flex;justify-content:space-between;align-items:center}.lm .prog b{font-size:18px;color:#2f6b45}
+.lm .dots{display:flex;gap:5px}.lm .dot{width:12px;height:12px;border-radius:50%;border:1.5px solid #c9d3cc}.lm .dot.on{background:#2f6b45;border-color:#2f6b45}.lm .dot.miss{background:#c9d3cc}
+.lm .cr{display:grid;grid-template-columns:20px 96px 1fr 44px;align-items:center;gap:6px;margin-top:5px}
+.lm .cb{background:#f2f5f2;border-radius:4px;height:8px}.lm .cb i{display:block;height:8px;border-radius:4px;background:#8fb39b}.lm .cv{text-align:right;font-size:11px}
+.lm .ic{font-size:15px}.lm .ic.big{font-size:26px}
+.lm .tipx{display:flex;gap:10px;align-items:center;background:#eaf4ec;border-radius:10px;padding:9px;margin-top:10px}.lm .tipx b{display:block;font-size:13px}
+.lm .min{font-size:11px;color:#2f6b45}.lm footer{color:#8a948d;font-size:10px;margin-top:8px;text-align:center}
+.lm svg text{font-family:inherit}
+</style>
+  <div class="panel">
+   <h2>The weekly card a household would get</h2>
+   <p class="sub">Click any cell in the grid above to see that household's card for that week.</p>
+   <div class="cardwrap">
+    <div id="lmCard"></div>
+    <div>
+     <p class="sub" id="cardNote"></p>
+     <p class="sub">The six parts of the card: a short gain-framed summary, kronor of edible food thrown away (with weight, CO2e and share of spending), this week against the household's usual week and a goal 10% below it, the total kept out of the bin so far, where the waste came from, and one concrete action with the time it takes.</p>
+     <p class="sub">Waste comes from this household's simulated logs. Spending and the split by food category are illustrative, based on the Sista Skräpet receipt data.</p>
+    </div>
+   </div>
+  </div>
+
+  <div class="panel">
+   <h2>Tested with the Sista Skräpet code</h2>
+   <p class="sub">Simulated receipts were run through the Sista Skräpet pipeline, unchanged, with their item-level waste model (each product is thrown away or not). Share of 15 to 30 simulated trials that detect the card's effect, central scenario, 4 + 4 weeks unless stated.</p>
+   <div class="tw"><table class="tbl">
+    <thead><tr><th>Design</th><th class="n">Edible food logged on its own</th><th class="n">Whole bag</th><th class="n">Receipts only</th></tr></thead>
+    <tbody>
+     <tr><td data-l="Design">60 per group</td><td class="n" data-l="Edible food">10%</td><td class="n" data-l="Whole bag">3%</td><td class="n" data-l="Receipts">0%</td></tr>
+     <tr><td data-l="Design">120 per group</td><td class="n" data-l="Edible food">27%</td><td class="n" data-l="Whole bag">7%</td><td class="n" data-l="Receipts">0%</td></tr>
+     <tr><td data-l="Design">200 per group</td><td class="n" data-l="Edible food">80%</td><td class="n" data-l="Whole bag">33%</td><td class="n" data-l="Receipts">0%</td></tr>
+     <tr><td data-l="Design">60 per group, 8 + 8 weeks</td><td class="n" data-l="Edible food">40%</td><td class="n" data-l="Whole bag">33%</td><td class="n" data-l="Receipts">0%</td></tr>
+    </tbody></table></div>
+   <p class="sub">Receipts alone never see the card: the estimate is purchases × a fixed rate, and households that waste less buy almost the same. The app needs a separate entry for edible food thrown away. With whole products, about 200 households per group are needed. To try this here, set "Weekly waste comes as" to "Whole products".</p>
+  </div>
+
+<style>
+.pw{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 6px}
+.pwres{font-size:15px;color:var(--ink2)}
+.pwres b{color:var(--ink);font-size:18px}
+progress{width:160px;height:8px;accent-color:var(--card)}
+</style>
+
+<style>
+.sv{display:grid;gap:22px 32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.sv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.sv h3{font-size:18px;margin:0 0 4px}
+.sv .nq{font-size:13px;color:var(--ink2);margin:0 0 10px}
+.q{margin-bottom:16px}
+.q b{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.opt{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3em;gap:2px 10px;align-items:center;font-size:13px;margin-bottom:5px}
+.opt .bars{display:grid;gap:2px}
+.opt .bars i{display:block;height:7px;border-radius:0 3px 3px 0;min-width:1px}
+.opt .v{text-align:right;font-variant-numeric:tabular-nums;line-height:1.2}
+.opt .v small{display:block;color:var(--ink2);font-size:12px}
+.callout{background:var(--panel);border-left:3px solid var(--gold);padding:12px 14px;border-radius:0 8px 8px 0;font-size:15px;margin:4px 0 18px;max-width:75ch}
+</style>
+  <div class="panel">
+   <h2>Entry and exit surveys</h2>
+   <p class="sub">Simulated answers from the same households. Answers follow each household's real (simulated) behaviour, plus two known biases: people under-report how much they waste, and they report more improvement than actually happened.</p>
+   <p class="callout" id="svCall"></p>
+   <div class="key" style="margin:0 0 14px"><span><i style="background:var(--card)"></i>Card group</span><span><i style="background:var(--ctrl)"></i>Control group</span></div>
+   <div class="sv">
+    <div><h3>Entry survey (baseline)</h3><p class="nq" id="svEntryN"></p><div id="svEntry"></div></div>
+    <div><h3>Exit survey</h3><p class="nq" id="svExitN"></p><div id="svExit"></div></div>
+   </div>
+  </div>
+
+<style>
+.tor{display:grid;gap:8px;margin-top:10px}
+.tor .r{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:14px}
+.tor .tr{position:relative;height:18px;background:var(--pale);border-radius:3px}
+.tor .tr i{position:absolute;top:0;bottom:0;background:var(--card);border-radius:3px}
+.tor .tr b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--gold)}
+.tor .v{text-align:right;font-variant-numeric:tabular-nums;font-size:13px;color:var(--ink2)}
+.tor .axis{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr) 7em;gap:10px;font-size:12px;color:var(--ink2)}
+.tor .axis div{display:flex;justify-content:space-between}
+</style>
+  <div class="panel">
+   <h2>Which assumptions matter most?</h2>
+   <p class="sub">Each assumption is set to a low and a high value while everything else stays as you set it. The bar shows how far the chance of detecting the card's effect moves (150 experiments per value, your group size). The gold line is your current settings.</p>
+   <div class="pw"><button class="btn" id="tsRun">Run the sensitivity analysis</button><progress id="tsBar" max="100" value="0" hidden></progress><span class="pwres" id="tsRes">Not run yet for these settings.</span></div>
+   <div class="tor" id="tor"></div>
+  </div>
+  <div class="panel">
+   <h2 id="h3power">How many households does Phase 2 need?</h2>
+   <p class="sub">One run can be lucky. This repeats the whole experiment 200 times per group size with the current settings and counts how often the card's effect is detected (p &lt; 0.05).</p>
+   <div class="pw"><button class="btn" id="pwRun">Run the power curve</button><progress id="pwBar" max="100" value="0" hidden></progress><span class="pwres" id="pwRes">Not run yet for these settings.</span></div>
+   <div class="fig" id="fig3" style="min-height:300px"><svg id="s3" role="img" aria-label="Power by number of households per group"></svg><div class="tip" id="tip3"></div></div>
+  </div>
+ </section>
+</div>
+</main>
+
+<style>
+.ref{background:var(--panel);border-top:1px solid var(--line)}
+.cols{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+.ref h2{font-size:24px;margin-bottom:12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--ink2)}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ref p,.ref li{font-size:15px;max-width:68ch}
+.ref a{color:var(--card)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--ink2);flex:none}}
+</style>
+<section class="band ref">
+ <div class="wrap cols">
+  <div>
+   <h2>Assumptions and sources</h2>
+   <div class="scroll"><table class="stack">
+    <thead><tr><th>Parameter</th><th>Central value</th><th>Source</th></tr></thead>
+    <tbody>
+     <tr><td data-l="Parameter">Household types</td><td class="n" data-l="Central">Hjorthagen-Värtahamnen 2025</td><td data-l="Source"><a href="https://start.stockholm/globalassets/start/om-stockholms-stad/utredningar-statistik-och-fakta/statistik/omradesfakta/socioekonomiska-faktablad/hushall-2025.pdf">Stockholms stad, Personer i hushåll 2025 (SCB data)</a></td></tr>
+     <tr><td data-l="Parameter">Children per family</td><td class="n" data-l="Central">1: 41%, 2: 43%, 3: 13%, 4+: 4%</td><td data-l="Source"><a href="https://www.scb.se/hitta-statistik/statistik-efter-amne/befolkning-och-levnadsforhallanden/levnadsforhallanden/barn-och-familjestatistik/pong/statistiknyhet/barn--och-familjestatistik-2021/">SCB, Barn- och familjestatistik 2021</a> (Sweden; Stockholm has slightly fewer large families)</td></tr>
+     <tr><td data-l="Parameter">Waste per person by household size</td><td class="n" data-l="Central">1 person: ×1.45 vs 2</td><td data-l="Source">Measured Finnish households: 36.6, 25.2, 25.7 and 23.7 kg per person for 1 to 4 persons (via IJSHE 2023)</td></tr>
+     <tr><td data-l="Parameter">Area size</td><td class="n" data-l="Central">13 982 people (Hjorthagen-Värtahamnen); 475 771 households (city)</td><td data-l="Source">Stockholms stad Områdesfakta 2025; faktablad 2022 (SCB data)</td></tr>
+     <tr><td data-l="Parameter">App users, reach, sign-up</td><td class="n" data-l="Central">10%, 60%, 15% (30% paid)</td><td data-l="Source">Assumption. Ask the Matklok team for real user numbers</td></tr>
+     <tr><td data-l="Parameter">Self-selection</td><td class="n" data-l="Central">keen, low-waste households join more; halved with pay</td><td data-l="Source">Hartikainen et al.: compensation reduced self-selection bias. Strength is an assumption</td></tr>
+     <tr><td data-l="Parameter">Household solid food waste</td><td class="n" data-l="Central">60 kg/person/yr</td><td data-l="Source"><a href="https://www.naturvardsverket.se/data-och-statistik/avfall/avfall-mat/">Naturvårdsverket 2024</a></td></tr>
+     <tr><td data-l="Parameter">Avoidable share (matsvinn)</td><td class="n" data-l="Central">16 of 60 kg</td><td data-l="Source">Naturvårdsverket 2024</td></tr>
+     <tr><td data-l="Parameter">Cost and climate of avoidable waste</td><td class="n" data-l="Central">44 kr, 1.2 kg CO2e per kg</td><td data-l="Source">Naturvårdsverket. Option: 1.75 kg CO2e per kg from the Sista Skräpet pipeline on real receipts</td></tr>
+     <tr><td data-l="Parameter">Solid food only</td><td class="n" data-l="Central">liquids left out</td><td data-l="Source">Milk, plant drinks, juice, water and soft drinks are poured away, not binned. 19% of purchased weight in the Sista Skräpet receipts</td></tr>
+     <tr><td data-l="Parameter">Receipts only</td><td class="n" data-l="Central">9.7 kg solid food/person/week × 19.8%</td><td data-l="Source">Sista Skräpet Method A rates. Half of the food no longer wasted is also not bought (assumption, adjustable)</td></tr>
+     <tr><td data-l="Parameter">Whole products</td><td class="n" data-l="Central">about 1.8 products/week, 16% empty weeks</td><td data-l="Source">Matches the Sista Skräpet item-level waste model</td></tr>
+     <tr><td data-l="Parameter">Dropout over the trial</td><td class="n" data-l="Central">7% with pay, 29% without</td><td data-l="Source"><a href="https://jukuri.luke.fi/bitstreams/54fba806-570f-49cb-a8ea-1ce681e4b7ca/download">Hartikainen et al.</a></td></tr>
+     <tr><td data-l="Parameter">Action and backsliding, slow habituation</td><td class="n" data-l="Central">short spike + lasting habit</td><td data-l="Source"><a href="https://www.nber.org/papers/w18492">Allcott and Rogers 2014</a></td></tr>
+     <tr><td data-l="Parameter">Lasting effect of a plain card</td><td class="n" data-l="Central">12%</td><td data-l="Source">Scenario. Published food waste trials report net reductions of roughly 15 to 30%</td></tr>
+     <tr><td data-l="Parameter">Comparison, tip</td><td class="n" data-l="Central">×1.20, ×1.15</td><td data-l="Source">Assumption. Evidence on social comparison is mixed (NASEM 2020)</td></tr>
+     <tr><td data-l="Parameter">Anonymous ranking: high wasters</td><td class="n" data-l="Central">×1.35 response, slightly less reading</td><td data-l="Source"><a href="https://carlsonschool-d8.prd.umn.edu/sites/carlsonschool.umn.edu/files/2018-10/118375.pdf">Schultz et al. 2007</a> (norm pushes high users down); leaderboard studies report bottom ranks losing motivation</td></tr>
+     <tr><td data-l="Parameter">Anonymous ranking: low wasters</td><td class="n" data-l="Central">drift up to +12% without praise</td><td data-l="Source">Boomerang effect, removed by an approving message (Schultz et al. 2007). Size is an assumption</td></tr>
+     <tr><td data-l="Parameter">Survey: self-reported waste</td><td class="n" data-l="Central">60% of real amount</td><td data-l="Source">Self-reports often underestimate waste (<a href="https://www.naturvardsverket.se/49c955/globalassets/media/publikationer-pdf/7200/978-91-620-7224-7.pdf">Naturvårdsverket</a>). Factor is an assumption</td></tr>
+     <tr><td data-l="Parameter">Survey: reported improvement</td><td class="n" data-l="Central">+10 points above real change</td><td data-l="Source">Assumption (social desirability)</td></tr>
+     <tr><td data-l="Parameter">Survey: reasons and exit response</td><td class="n" data-l="Central">90% of finishers, 30% of dropouts answer</td><td data-l="Source">Assumption</td></tr>
+     <tr><td data-l="Parameter">Headline matches motive</td><td class="n" data-l="Central">+25% response</td><td data-l="Source">Assumption. Motives: 40% money, 30% climate, 30% both</td></tr>
+     <tr><td data-l="Parameter">Reading, fatigue, forgetting</td><td class="n" data-l="Central">75%, 0.25, 30%</td><td data-l="Source">Assumption</td></tr>
+     <tr><td data-l="Parameter">Noise between households and weeks</td><td class="n" data-l="Central">0.60, 0.50</td><td data-l="Source">Assumption. Large day-to-week variation is reported (SLU)</td></tr>
+     <tr><td data-l="Parameter">Observation effect, both groups</td><td class="n" data-l="Central">5%</td><td data-l="Source">Assumption. Control groups also reduce waste in published trials</td></tr>
+    </tbody>
+   </table></div>
+  </div>
+  <div>
+   <h2>How it works</h2>
+   <ol>
+    <li>Recruitment starts from every household in the area. Only app users can be reached, and keen households that already waste less are more likely to sign up.</li>
+    <li>Each household is drawn from the real mix of household types in the chosen area (living alone, couple, family with children). Its size sets its waste, with people who live alone wasting more per person. It also gets a motive (money, climate or both), a reading habit and a responsiveness.</li>
+    <li>Every Monday a card household reads the card or not. Reading is more likely early on, when the headline fits its motive, and after a good week if the card uses gain framing.</li>
+    <li>Reading builds a habit that cuts avoidable waste and fades in unread weeks, plus a short spike in the week it is read.</li>
+    <li>Households may stop logging, more often if they ignore the card. The study only sees what is logged.</li>
+    <li>Each household's logged weeks are compared with its own baseline, and the card group with the control group (Welch t-test).</li>
+    <li>The same chain was also run in Python through the Sista Skräpet pipeline (simulated receipts, their code unchanged), with the results shown above.</li>
+   </ol>
+   <p><b>Limits.</b> This shows what Phase 2 would need, not what it will find. Behaviour parameters are scenarios, not estimates, and no pilot data were used.</p>
+  </div>
+ </div>
+</section>
+
+<script>/* Lagom Mat Phase 2 household simulation engine.
+   Agent-based: every household is simulated week by week.
+   Works in the browser (window.LagomSim) and in Node (module.exports). */
+(function (root) {
+  "use strict";
+
+  // ---------- defaults (central scenario) ----------
+  const DEFAULTS = {
+    area: "hjorthagen",    // where households are drawn from
+    nPerArm: 60,
+    selection: true,       // keen households are more likely to sign up
+    appShare: 0.10,        // share of area households that use the Matklok app (assumption)
+    weeksBase: 4,          // historical baseline weeks per household
+    weeksCard: 4,          // weeks the card is sent
+    measure: "avoidable",  // "avoidable" | "total" (whole bag) | "receipts" (Sista Skrapet Method A: purchases x rate)
+    weekModel: "smooth",   // "smooth" (lognormal week noise) | "items" (whole products, Sista Skrapet item-level model)
+    co2src: "nv",          // "nv" Naturvardsverket 1.19 | "receipts" 1.75 kg CO2e per kg (Sista Skrapet, real receipts)
+    buyLess: 0.5,          // share of food no longer wasted that is also no longer bought
+    solidKgPP: 9.7,        // kg solid food bought per person and week (12 kg incl. drinks minus 19 % liquids)
+    rateA: 0.198,          // Method A waste rate, weighted over solid food in the real receipts
+    incentive: true,       // 500 + 500 SEK
+    // card design
+    comparison: true,      // compare with own baseline
+    tip: true,             // one concrete tip per week
+    gainFraming: true,     // "you kept X kr of food" instead of "you wasted"
+    headline: "kr",        // "kr" | "co2" | "both"
+    ranking: false,        // anonymous band ranking vs similar households (top / middle / bottom third)
+    approval: true,        // with ranking: praise (smiley) for households already doing well
+    // behaviour
+    maxEffect: 0.12,       // lasting reduction of avoidable waste from a plain card, fully engaged average household
+    salience: 0.35,        // extra short-lived effect in the week a card is read (share of maxEffect)
+    learnRate: 0.6,        // how fast reading builds a lasting habit
+    forget: 0.30,          // share of the habit lost each week without reading
+    openWeek1: 0.75,       // chance an average household reads the first card
+    fatigue: 0.25,         // drop in reading propensity per week (logit units)
+    openSpread: 1.0,       // household differences in reading (logit sd)
+    respSpread: 0.6,       // household differences in response (lognormal sd)
+    // world
+    wastePP: 60,           // kg solid food waste per person per year (Naturvardsverket 2024)
+    avoidShare: 16 / 60,   // matsvinn share (Naturvardsverket 2024)
+    krPerKg: 700 / 16,     // kr per kg avoidable waste (Naturvardsverket)
+    co2PerKg: 19 / 16,     // kg CO2e per kg avoidable waste (Naturvardsverket)
+    drift: 0.05,           // both arms waste a bit less once they log (observation effect)
+    sigmaHH: 0.60,         // spread between households
+    sigmaWeek: 0.50,       // spread from week to week
+    measErr: 0.15,         // bag-fill proxy error
+    useBaseline: true,     // compare each household with its own history
+    attritionBias: true,   // households that ignore the card leave more often
+    seed: 1
+  };
+
+  const MOTIVES = [["money", 0.4], ["climate", 0.3], ["both", 0.3]]; // assumption
+
+  // Share of PERSONS by household type, 31 Dec 2025 (Stockholms stad, Socioekonomiskt faktablad
+  // "Personer i hushall 2025", based on SCB). Order: single parent, single no kids, couple with kids,
+  // couple no kids, other with kids, other no kids.
+  const AREAS = {
+    // population: Hjorthagen-Vartahamnen 13 982 persons (Omradesfakta, 31 Dec 2025);
+    // Stockholm city 475 771 households (Stockholms stad faktablad Personbilar 2022, SCB data)
+    hjorthagen: {name: "Hjorthagen-V\u00e4rtahamnen", persons: [8.9, 19.3, 45.2, 20.2, 2.8, 3.7], population: 13982},
+    stockholm: {name: "Stockholm city", persons: [9.8, 22.4, 35.6, 19.1, 7.0, 6.0], households: 475771}
+  };
+  // Children per family with children 0-17 (SCB Barn- och familjestatistik 2021: 41% one, 43% two,
+  // 13% three, 4% four or more; "four or more" drawn as 4). Normalised because shares are rounded.
+  const KIDS = [[1, 41 / 101], [2, 43 / 101], [3, 13 / 101], [4, 4 / 101]];
+  const MEANKIDS = KIDS.reduce((s, [k, p]) => s + k * p, 0);
+  // adults, has kids, mean size of the type
+  const TYPES = [
+    {adults: 1, kids: true}, {adults: 1, kids: false}, {adults: 2, kids: true},
+    {adults: 2, kids: false}, {adults: 3, kids: true}, {adults: 2.5, kids: false}
+  ];
+  // Relative food waste PER PERSON by household size (measured, Finland: 36.6, 25.2, 25.7, 23.7 kg)
+  const PER_PERSON = {1: 36.6 / 25.2, 2: 1, 3: 25.7 / 25.2, 4: 23.7 / 25.2};
+  const perPersonMult = (size) => PER_PERSON[Math.min(4, size)];
+
+  function householdTypes(area) {
+    const a = AREAS[area] || AREAS.hjorthagen;
+    const w = a.persons.map((share, i) => share / (TYPES[i].adults + (TYPES[i].kids ? MEANKIDS : 0)));
+    const tot = w.reduce((s, v) => s + v, 0);
+    return w.map((v, i) => [i, v / tot]);
+  }
+  // Scale per-person waste so the area's population average equals the national figure
+  const normCache = {};
+  function wasteNorm(area) {
+    if (normCache[area]) return normCache[area];
+    let kg = 0, persons = 0;
+    for (const [i, p] of householdTypes(area)) {
+      const t = TYPES[i], kidSets = t.kids ? KIDS : [[0, 1]];
+      const adultSets = t.adults === 2.5 ? [[2, 0.5], [3, 0.5]] : [[t.adults, 1]];
+      for (const [ad, pa] of adultSets) for (const [k, pk] of kidSets) {
+        const s = ad + k, q = p * pa * pk; kg += q * s * perPersonMult(s); persons += q * s;
+      }
+    }
+    return (normCache[area] = persons / kg);
+  }
+  function areaStats(area) {
+    const t = householdTypes(area); let size = 0, single = 0, kids = 0;
+    for (const [i, p] of t) { size += p * (TYPES[i].adults + (TYPES[i].kids ? MEANKIDS : 0)); if (i === 1) single = p; if (TYPES[i].kids) kids += p; }
+    return {meanSize: size, single, withKids: kids};
+  }
+
+  // ---------- random numbers ----------
+  function rng(seed) {
+    let a = seed >>> 0 || 1;
+    const u = () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    let spare = null;
+    const n = () => {
+      if (spare !== null) { const s = spare; spare = null; return s; }
+      let x, y, r;
+      do { x = 2 * u() - 1; y = 2 * u() - 1; r = x * x + y * y; } while (r === 0 || r >= 1);
+      const f = Math.sqrt(-2 * Math.log(r) / r);
+      spare = y * f; return x * f;
+    };
+    const pick = (list) => { let r = u(), c = 0; for (const [v, p] of list) { c += p; if (r < c) return v; } return list[list.length - 1][0]; };
+    return { u, n, pick };
+  }
+  const logistic = (x) => 1 / (1 + Math.exp(-x));
+  const logit = (p) => Math.log(p / (1 - p));
+  const lnoise = (R, sd) => Math.exp(R.n() * sd - sd * sd / 2);
+
+  // whole products: number thrown away ~ Poisson(1.8 x level), each about avoid/1.8 kg (gamma, shape 2);
+  // gives about 16 % of weeks with no edible waste, as in the Sista Skrapet item-level model
+  function poisson(R, lam) { const L = Math.exp(-lam); let k = 0, p = 1; do { k++; p *= R.u(); } while (p > L); return k - 1; }
+  function itemsDraw(R, meanKg, avoid) {
+    const n = poisson(R, 1.8 * meanKg / avoid); let kg = 0;
+    for (let i = 0; i < n; i++) kg += avoid / 1.8 * (-Math.log(R.u()) - Math.log(R.u())) / 2;
+    return kg;
+  }
+  function weeklyHazard(total, weeks) { return 1 - Math.pow(1 - total, 1 / weeks); }
+
+  // ---------- one household ----------
+  function makeHousehold(R, P) {
+    const ti = R.pick(householdTypes(P.area)), t = TYPES[ti];
+    const adults = t.adults === 2.5 ? (R.u() < 0.5 ? 2 : 3) : t.adults;
+    const size = adults + (t.kids ? R.pick(KIDS) : 0);
+    const zLevel = R.n();
+    const level = Math.exp(zLevel * P.sigmaHH - P.sigmaHH * P.sigmaHH / 2);
+    const perWeek = size * P.wastePP / 52 * perPersonMult(size) * wasteNorm(P.area) * level;
+    return {
+      size, type: ti, zLevel,
+      band: zLevel < -0.43 ? "low" : zLevel > 0.43 ? "high" : "mid", // waste third vs similar households
+      avoid: perWeek * P.avoidShare,
+      inedible: perWeek * (1 - P.avoidShare),
+      motive: R.pick(MOTIVES),
+      openBias: R.n() * P.openSpread,
+      resp: lnoise(R, P.respSpread),
+      habit: 0,
+      active: true,
+      opened: [], measured: [], trueAvoid: [], reduction: []
+    };
+  }
+
+  // Self-selection: households that care more (read more) and already waste less sign up more often.
+  // Money halves the pull (Hartikainen et al.: compensation reduced self-selection bias).
+  function selStrength(P) { const k = P.incentive ? 0.5 : 1; return {a: 0.7 * k, b: 0.5 * k}; }
+  function drawParticipant(R, P) {
+    if (!P.selection) return makeHousehold(R, P);
+    const {a, b} = selStrength(P), cap = Math.exp(2.5 * (a + b));
+    for (let i = 0; i < 500; i++) {
+      const h = makeHousehold(R, P);
+      const w = Math.exp(a * h.openBias / (P.openSpread || 1) - b * h.zLevel);
+      if (R.u() * cap < w) return h;
+    }
+    return makeHousehold(R, P);
+  }
+  function funnel(P, finishRate) {
+    const A = AREAS[P.area] || AREAS.hjorthagen;
+    const hh = A.households || Math.round(A.population / areaStats(P.area).meanSize);
+    const app = hh * P.appShare, reached = app * 0.6, joinRate = P.incentive ? 0.30 : 0.15;
+    const joined = reached * joinRate, finished = joined * finishRate;
+    const needJoin = 2 * P.nPerArm / finishRate, needReach = needJoin / joinRate;
+    return {hh, app, reached, joined, finished, joinRate, needJoin, needReach, enough: finished >= 2 * P.nPerArm * 0.999};
+  }
+
+  function headlineMatch(h, P) {
+    if (P.headline === "both") return 0.5;
+    if (h.motive === "both") return 1;
+    return (P.headline === "kr") === (h.motive === "money") ? 1 : 0;
+  }
+
+  // ---------- one experiment ----------
+  function runExperiment(opts) {
+    const P = Object.assign({}, DEFAULTS, opts || {});
+    P.co2PerKg = P.co2src === "receipts" ? 1.754 : 19 / 16;
+    const R = rng(P.seed);
+    const avoidShareBuy = P.avoidShare * P.wastePP / 52 / P.solidKgPP; // avoidable share of solid purchases
+    const total = P.incentive ? 0.07 : 0.29; // Hartikainen et al.
+    const baseHaz = weeklyHazard(total, P.weeksCard);
+    const featMult = (P.comparison ? 1.2 : 1) * (P.tip ? 1.15 : 1);
+    const arms = { control: [], card: [] };
+
+    for (const arm of ["control", "card"]) {
+      for (let i = 0; i < P.nPerArm; i++) {
+        const h = drawParticipant(R, P);
+        const m = headlineMatch(h, P);
+        // baseline weeks (historical, no card, no drift)
+        h.base = []; h.baseLog = []; h.avoidLog = [];
+        // receipts: what the pipeline would estimate from this household's solid purchases (sees size, not habits)
+        h.recLevel = h.size * P.solidKgPP * P.rateA * Math.exp(0.3 * h.zLevel - 0.045);
+        const items = P.weekModel === "items";
+        for (let w = 0; w < P.weeksBase; w++) {
+          const noise = lnoise(R, P.sigmaWeek);
+          const a = items ? itemsDraw(R, h.avoid, h.avoid) : h.avoid * noise, t = a + h.inedible * noise;
+          const err = lnoise(R, P.measErr);
+          h.baseLog.push(a * err);
+          h.base.push(P.measure === "receipts" ? h.recLevel * lnoise(R, 0.3) : (P.measure === "avoidable" ? a : t) * err);
+        }
+        const baseMean = h.base.reduce((s, v) => s + v, 0) / h.base.length;
+        let lastBelow = false, readLast = true;
+        for (let w = 0; w < P.weeksCard; w++) {
+          // dropout at the start of the week (more likely if the card is ignored)
+          if (h.active) {
+            let hz = baseHaz;
+            if (arm === "card" && P.attritionBias) hz = Math.min(0.9, baseHaz * (readLast ? 0.6 : 1.8));
+            if (R.u() < hz) h.active = false;
+          }
+          let read = false, red = 0;
+          if (arm === "card") {
+            let z = logit(P.openWeek1) + h.openBias - P.fatigue * w + 0.4 * m;
+            if (P.ranking && h.band === "high") z -= 0.3;    // bottom of the ranking: some discouragement
+            if (P.gainFraming && lastBelow) z += 0.4;      // positive feedback keeps people reading
+            if (!h.active) z -= 2.5;                         // left households rarely read
+            read = R.u() < logistic(z);
+            h.habit = h.habit * (1 - P.forget) + (read ? 1 : 0);
+            let rank = 1;
+            if (P.ranking) rank = h.band === "high" ? 1.35 : h.band === "mid" ? 1.1 : (P.approval ? 1.1 : 1);
+            const scale = P.maxEffect * h.resp * featMult * (1 + 0.25 * m) * rank;
+            red = scale * (1 - Math.exp(-P.learnRate * h.habit)) + (read ? P.salience * scale : 0);
+            // boomerang: low wasters told they beat the norm drift back towards it (Schultz et al. 2007)
+            if (P.ranking && h.band === "low" && !P.approval && read) h.boom = (h.boom || 0) + 0.04;
+            if (P.ranking && h.band === "low" && !P.approval) red -= Math.min(h.boom || 0, 0.12);
+            red = Math.max(-0.3, Math.min(red, 0.9));
+          }
+          h.opened.push(read);
+          h.reduction.push(red);
+          readLast = read;
+          const noise = lnoise(R, P.sigmaWeek);
+          const avoidKg = items ? itemsDraw(R, h.avoid * (1 - P.drift) * (1 - red), h.avoid) : h.avoid * (1 - P.drift) * (1 - red) * noise;
+          const totalKg = avoidKg + h.inedible * (1 - P.drift) * noise;
+          h.trueAvoid.push(avoidKg);
+          const err = lnoise(R, P.measErr);
+          h.avoidLog.push(avoidKg * err);
+          const meas = P.measure === "receipts"
+            ? h.recLevel * (1 - P.buyLess * red * avoidShareBuy) * lnoise(R, 0.3)
+            : (P.measure === "avoidable" ? avoidKg : totalKg) * err;
+          h.measured.push(h.active ? meas : null);
+          lastBelow = meas < baseMean;
+        }
+        arms[arm].push(h);
+      }
+    }
+    makeSurveys(arms, P, R);
+    return summarise(arms, P);
+  }
+
+  // ---------- simulated entry and exit surveys ----------
+  const SURVEY = {
+    entryFreq: {q: "How often does food go in the bin?", o: ["Rarely", "About once a week", "2 to 3 times a week", "Almost every day"]},
+    entryComp: {q: "Compared with similar households, you throw away...", o: ["Less", "About the same", "More"]},
+    entryWhy: {q: "Main reason food goes in the bin", o: ["Went off before we used it", "Leftovers forgotten", "Cooked or served too much", "Bought too much"]},
+    entryMotive: {q: "What would motivate you most to waste less?", o: ["Saving money", "The climate", "Both"]},
+    exitChange: {q: "Did you throw away less food during the study?", o: ["Much less", "A bit less", "About the same", "More"]},
+    exitRead: {q: "How often did you read the weekly card?", o: ["Every week", "Most weeks", "Sometimes", "Never"]},
+    exitUseful: {q: "How useful was the card? (1 to 5)", o: ["5", "4", "3", "2", "1"]},
+    exitHelped: {q: "What helped most?", o: ["The weekly tip", "Comparison with my own baseline", "The kr or CO2e number", "The ranking", "Nothing"]},
+    exitKeep: {q: "Would you keep getting the card?", o: ["Yes", "Maybe", "No"]}
+  };
+  function makeSurveys(arms, P, R) {
+    for (const arm of ["control", "card"]) for (const h of arms[arm]) {
+      const s = {};
+      // entry: people under-report their waste (Naturvardsverket; assumed factor 0.6)
+      const repKg = h.avoid * 0.6 * lnoise(R, 0.4);
+      s.entryFreq = repKg < 0.12 ? 0 : repKg < 0.3 ? 1 : repKg < 0.7 ? 2 : 3;
+      const perceived = h.zLevel * 0.5 + R.n() * 0.8 - 0.5; // optimism: most think they waste less than others
+      s.entryComp = perceived < -0.43 ? 0 : perceived > 0.43 ? 2 : 1;
+      s.entryWhy = R.pick([[0, 0.35], [1, 0.25], [2, 0.25], [3, 0.15]]); // assumption
+      s.entryMotive = {money: 0, climate: 1, both: 2}[h.motive];
+      // exit: households that stopped logging rarely answer
+      const done = h.measured[h.measured.length - 1] !== null;
+      if (R.u() < (done ? 0.9 : 0.3)) {
+        const red = arm === "card" ? h.reduction.reduce((a, b) => a + b, 0) / h.reduction.length : 0;
+        const pc = red + P.drift + 0.10 + R.n() * 0.12; // social desirability: people report more change than happened
+        s.exitChange = pc > 0.25 ? 0 : pc > 0.08 ? 1 : pc > -0.05 ? 2 : 3;
+        if (arm === "card") {
+          const share = h.opened.filter(Boolean).length / h.opened.length;
+          s.exitRead = share >= 0.85 ? 0 : share >= 0.5 ? 1 : share > 0 ? 2 : 3;
+          const u = Math.round(Math.max(1, Math.min(5, 1.8 + 2 * share + 4 * Math.max(0, red) + R.n() * 0.7)));
+          s.exitUseful = 5 - u;
+          const opts = [[0, P.tip ? 0.35 : 0], [1, P.comparison ? 0.25 : 0], [2, 0.25], [3, P.ranking ? 0.15 : 0]].filter(o => o[1] > 0);
+          const tot = opts.reduce((a, o) => a + o[1], 0);
+          s.exitHelped = share < 0.3 ? 4 : R.pick(opts.map(([k, p]) => [k, p / tot]));
+          s.exitKeep = u >= 4 ? 0 : u === 3 ? 1 : 2;
+        }
+      }
+      h.survey = s;
+    }
+  }
+
+  // ---------- statistics ----------
+  function mean(a) { return a.reduce((s, v) => s + v, 0) / a.length; }
+  function variance(a) { const m = mean(a); return a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1); }
+
+  function betacf(a, b, x) {
+    const MAXIT = 200, EPS = 3e-12, FPMIN = 1e-300;
+    let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; let h = d;
+    for (let m = 1; m <= MAXIT; m++) {
+      const m2 = 2 * m;
+      let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d;
+      const del = d * c; h *= del; if (Math.abs(del - 1) < EPS) break;
+    }
+    return h;
+  }
+  function lgamma(z) {
+    const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61571750884984, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgamma(1 - z);
+    z -= 1; let x = c[0]; for (let i = 1; i < g + 2; i++) x += c[i] / (z + i);
+    const t = z + g + 0.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  function tTwoSided(t, df) { return ibeta(df / (df + t * t), df / 2, 0.5); }
+  function tQuant975(df) { // Newton on the CDF
+    let t = 1.96;
+    for (let i = 0; i < 30; i++) {
+      const p = 1 - tTwoSided(t, df) / 2, dens = Math.exp(lgamma((df + 1) / 2) - lgamma(df / 2)) / Math.sqrt(df * Math.PI) * Math.pow(1 + t * t / df, -(df + 1) / 2);
+      t -= (p - 0.975) / dens;
+    }
+    return t;
+  }
+
+  function welch(a, b) {
+    const va = variance(a) / a.length, vb = variance(b) / b.length, se = Math.sqrt(va + vb);
+    const diff = mean(a) - mean(b), t = diff / se;
+    const df = (va + vb) ** 2 / (va * va / (a.length - 1) + vb * vb / (b.length - 1));
+    const q = tQuant975(df);
+    return { diff, se, t, df, p: tTwoSided(Math.abs(t), df), lo: diff - q * se, hi: diff + q * se };
+  }
+
+  // ---------- summary of one experiment ----------
+  function summarise(arms, P) {
+    const W = P.weeksCard, out = { params: P, weeks: [], arms: {} };
+    const outcome = {};
+    for (const arm of ["control", "card"]) {
+      const hs = arms[arm];
+      const weekly = [];
+      for (let w = 0; w < W; w++) {
+        const vals = hs.map(h => h.measured[w]).filter(v => v !== null);
+        const act = hs.filter(h => h.measured[w] !== null);
+        weekly.push({
+          kg: vals.length ? mean(vals) : NaN,
+          logging: vals.length / hs.length,
+          reading: arm === "card" && act.length ? act.filter(h => h.opened[w]).length / act.length : null
+        });
+      }
+      const baseKg = mean(hs.map(h => mean(h.base)));
+      const baseWeekly = [];
+      for (let w = 0; w < P.weeksBase; w++) baseWeekly.push(mean(hs.map(h => h.base[w])));
+      const y = [];
+      for (const h of hs) {
+        const obs = h.measured.filter(v => v !== null);
+        if (obs.length && mean(obs) > 0 && mean(h.base) > 0) y.push(Math.log(mean(obs)) - (P.useBaseline ? Math.log(mean(h.base)) : 0));
+      }
+      outcome[arm] = y;
+      out.arms[arm] = {
+        baseKg, baseWeekly, weekly, completers: hs.filter(h => h.measured[W - 1] !== null).length,
+        grid: arm === "card" ? hs.map(h => h.opened.map((o, w) => h.measured[w] === null ? 2 : (o ? 1 : 0))) : null,
+        detail: arm === "card" ? hs.map(h => ({ baseLog: h.baseLog, avoidLog: h.avoidLog,
+          size: h.size, type: h.type, motive: h.motive, band: h.band, baseKg: mean(h.base), survey: h.survey,
+          weeks: h.opened.map((o, w) => ({read: o, kg: h.measured[w], red: h.reduction[w]}))
+        })) : null,
+        neverRead: arm === "card" ? hs.filter(h => !h.opened.some(Boolean)).length / hs.length : null
+      };
+    }
+    // survey tallies
+    out.surveys = {};
+    for (const key of Object.keys(SURVEY)) {
+      out.surveys[key] = {q: SURVEY[key].q, o: SURVEY[key].o, arms: {}};
+      for (const arm of ["control", "card"]) {
+        const ans = arms[arm].map(h => h.survey[key]).filter(v => v !== undefined);
+        if (!ans.length) continue;
+        out.surveys[key].arms[arm] = {n: ans.length, share: SURVEY[key].o.map((_, i) => ans.filter(v => v === i).length / ans.length)};
+      }
+    }
+    const card = arms.card;
+    // true effect: mean reduction of avoidable waste in the card arm (known only in a simulation)
+    const trueRed = mean(card.map(h => mean(h.reduction)));
+    const savedKg = mean(card.map(h => h.reduction.reduce((s, r, w) => s + h.avoid * (1 - P.drift) * r, 0)));
+    const ok = outcome.card.length > 2 && outcome.control.length > 2;
+    const test = ok ? welch(outcome.card, outcome.control) : null;
+    out.result = {
+      measuredPct: test ? (Math.exp(test.diff) - 1) * 100 : NaN,
+      loPct: test ? (Math.exp(test.lo) - 1) * 100 : NaN,
+      hiPct: test ? (Math.exp(test.hi) - 1) * 100 : NaN,
+      p: test ? test.p : NaN,
+      significant: test ? test.p < 0.05 && test.diff < 0 : false,
+      trueAvoidPct: -trueRed * 100,
+      savedKgPerHH: savedKg,
+      savedKr: savedKg * P.krPerKg,
+      savedCo2: savedKg * P.co2PerKg,
+      byBand: ["low", "mid", "high"].map(b => { const g = card.filter(h => h.band === b); return g.length ? -mean(g.map(h => mean(h.reduction))) * 100 : NaN; }),
+      meanSize: mean(card.concat(arms.control).map(h => h.size)),
+      responders: card.filter(h => mean(h.reduction) > 0.10).length / card.length
+    };
+    return out;
+  }
+
+  function power(opts, runs, onProgress) {
+    let hits = 0, est = [];
+    for (let r = 0; r < runs; r++) {
+      const res = runExperiment(Object.assign({}, opts, { seed: (opts.seed || 1) * 7919 + r * 104729 + 13 })).result;
+      if (res.significant) hits++;
+      if (isFinite(res.measuredPct)) est.push(res.measuredPct);
+      if (onProgress) onProgress(r + 1);
+    }
+    est.sort((a, b) => a - b);
+    return { power: hits / runs, median: est[Math.floor(est.length / 2)], p10: est[Math.floor(est.length * 0.1)], p90: est[Math.floor(est.length * 0.9)] };
+  }
+
+  const api = { DEFAULTS, SURVEY, AREAS, funnel, areaStats, runExperiment, power, welch, tTwoSided };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LagomSim = api;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>
+{
+const S = window.LagomSim, $ = (id) => document.getElementById(id);
+const PRESETS = {
+  pess: {maxEffect: 0.06, salience: 0.2, openWeek1: 0.6, fatigue: 0.4, forget: 0.5},
+  central: {maxEffect: 0.12, salience: 0.35, openWeek1: 0.75, fatigue: 0.25, forget: 0.30},
+  opt: {maxEffect: 0.20, salience: 0.5, openWeek1: 0.85, fatigue: 0.15, forget: 0.15}
+};
+const RANGES = ["appShare","nPerArm","weeksCard","weeksBase","maxEffect","salience","openWeek1","fatigue","forget","sigmaWeek","measErr","buyLess"];
+const CHECKS = ["selection","useBaseline","incentive","comparison","tip","gainFraming","ranking","approval","attritionBias"];
+const SEGS = ["area","measure","headline","weekModel","co2src"];
+const pct = (v) => Math.round(v * 100) + "%";
+const FMT = {appShare: pct, nPerArm: (v) => v, weeksCard: (v) => v, weeksBase: (v) => v, maxEffect: pct, salience: (v) => "+" + Math.round(v * 100) + "%", openWeek1: pct, fatigue: (v) => (+v).toFixed(2), forget: pct, sigmaWeek: (v) => (+v).toFixed(2), measErr: (v) => (+v).toFixed(2), buyLess: pct};
+let state = Object.assign({}, S.DEFAULTS), preset = "central", last = null, pwCurve = null;
+
+function load() { try { const s = JSON.parse(localStorage.getItem("lagomSim") || "null"); if (s) { Object.assign(state, s.state); preset = s.preset || preset; } } catch (e) {} }
+function save() { try { localStorage.setItem("lagomSim", JSON.stringify({state, preset})); } catch (e) {} }
+
+function syncUI() {
+  for (const k of RANGES) { $(k).value = state[k]; $("o_" + k).textContent = FMT[k](state[k]); }
+  for (const k of CHECKS) $(k).checked = !!state[k];
+  for (const k of SEGS) for (const b of $(k).querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.v === state[k]);
+  for (const b of $("preset").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.p === preset);
+  $("seedLbl").textContent = state.seed;
+  $("approval").disabled = !state.ranking; $("apprRow").style.opacity = state.ranking ? 1 : 0.45;
+  const a = S.areaStats(state.area);
+  $("areaNote").textContent = (state.area === "hjorthagen" ? "Includes Norra Djurgårdsstaden. " : "") + `${a.meanSize.toFixed(1)} persons per household, ${pct(a.single)} live alone, ${pct(a.withKids)} have children (2025).`;
+}
+
+let lastPop = null, lastSel = null;
+function avgRuns(o) { // 8 experiments x 2 x 200 households, averaged, so the comparison does not jump
+  const k = 8, acc = {base: 0, saved: 0, eff: 0, read: 0};
+  for (let i = 0; i < k; i++) {
+    const r = S.runExperiment(Object.assign({}, o, {nPerArm: 200, seed: 7000 + i}));
+    acc.base += (r.arms.card.baseKg + r.arms.control.baseKg) / 2 / k; acc.saved += r.result.savedKgPerHH / k;
+    acc.eff += r.result.trueAvoidPct / k; acc.read += r.arms.card.weekly[0].reading / k;
+  }
+  return acc;
+}
+function run() {
+  last = S.runExperiment(state); cardSel = null;
+  lastPop = avgRuns(Object.assign({}, state, {selection: false}));
+  lastSel = avgRuns(state);
+  $("tor").innerHTML = ""; $("tsRes").textContent = "Not run yet for these settings.";
+  pwCurve = null; $("pwRes").textContent = "Not run yet for these settings."; drawPower();
+  render(); save();
+}
+
+function fmtPct(v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(0) + "%"; }
+
+function render() {
+  const r = last.result, P = last.params, c = last.arms.card, k = last.arms.control;
+  const what = {avoidable: "edible food waste", total: "the whole bag", receipts: "the receipt-based estimate"}[P.measure];
+  $("fMeas").textContent = isFinite(r.measuredPct) ? fmtPct(r.measuredPct) : "n/a";
+  $("fMeasL").textContent = isFinite(r.loPct) ? `measured effect on ${what} (95% CI ${fmtPct(r.loPct)} to ${fmtPct(r.hiPct)})` : "too few households logging";
+  $("fTrue").textContent = fmtPct(r.trueAvoidPct);
+  const lastW = c.weekly[c.weekly.length - 1];
+  $("fRead").textContent = pct(lastW.reading || 0);
+  $("fReadL").textContent = `of households still logging read the card in week ${P.weeksCard} (week 1: ${pct(c.weekly[0].reading)})`;
+  $("fSave").textContent = Math.round(r.savedKr) + " kr";
+  $("fSaveL").textContent = `and ${r.savedCo2.toFixed(1)} kg CO2e saved per card household over ${P.weeksCard} weeks`;
+  const pTxt = r.p < 0.001 ? "p < 0.001" : "p = " + r.p.toFixed(3);
+  $("finding").textContent = r.significant
+    ? `In this run the card cut avoidable waste by about ${Math.abs(r.trueAvoidPct).toFixed(0)}%, and a study with ${P.nPerArm} households per group detected it (${pTxt}).`
+    : `In this run the card cut avoidable waste by about ${Math.abs(r.trueAvoidPct).toFixed(0)}%, but a study with ${P.nPerArm} households per group could not tell it apart from noise (${pTxt}).`;
+  $("h1chart").textContent = {avoidable: "Edible food waste per household per week", total: "Whole bag per household per week", receipts: "Receipt-based waste estimate per household per week"}[P.measure];
+  drawWeekly(); drawGrid(); drawSurveys(); drawFunnel(); drawCard();
+}
+
+function drawFunnel() {
+  const P = last.params, c = last.arms.card, finishRate = Math.max(0.05, (c.completers + last.arms.control.completers) / (2 * P.nPerArm));
+  const f = S.funnel(P, finishRate), area = S.AREAS[P.area].name, n2 = 2 * P.nPerArm;
+  const rows = [["Households in " + area, f.hh], ["Use the Matklok app", f.app], ["Reached by recruitment", f.reached], ["Sign up", f.joined], ["Finish the study", f.finished], ["Needed to finish (both groups)", n2, true]];
+  const L = (v) => Math.max(2, Math.log10(Math.max(v, 1)) / Math.log10(f.hh) * 100);
+  $("fun").innerHTML = rows.map(([t, v, need]) => `<div class="r${need ? " need" : ""}"><span>${t}</span><span class="bar"><i style="width:${L(v)}%"></i></span><span class="v">${Math.round(v).toLocaleString("en")}</span></div>`).join("");
+  $("funSub").textContent = `Who ends up in the study, starting from every household in ${area}.`;
+  $("funCall").hidden = f.enough;
+  $("funCall").textContent = f.enough ? "" : `With ${pct(P.appShare)} of households on the app, ${area} only supplies about ${Math.round(f.finished)} finishers, short of the ${n2} needed. You would need to reach about ${Math.round(f.needReach)} app users, but only about ${Math.round(f.app)} exist. Recruit outside the app, widen the area or pay more to raise sign-up.`;
+  const gap = (lastSel.base / lastPop.base - 1) * 100, kgGap = ((lastSel.base * lastSel.eff) / (lastPop.base * lastPop.eff) - 1) * 100; // kg saved = waste level x % cut
+  $("cmp").innerHTML = `
+   <div><b class="num">${fmtPct(gap)}</b><span>waste before the study, participants vs an average household in the area</span></div>
+   <div><b class="num">${pct(lastSel.read)} vs ${pct(lastPop.read)}</b><span>read the first card: participants vs an average household</span></div>
+   <div><b class="num">${fmtPct(lastSel.eff)} vs ${fmtPct(lastPop.eff)}</b><span>card effect on avoidable waste: participants vs whole area</span></div>
+   <div><b class="num">${fmtPct(kgGap)}</b><span>kg saved by participants compared with what an average household would save. ${Math.abs(kgGap) < 4 ? "Under these settings the two pulls cancel out." : kgGap < 0 ? "Participants have less waste left to cut, so a volunteer study underestimates the kg the card would save across the area." : "Participants read more, so a volunteer study overestimates the kg saved across the area."}</span></div>`;
+}
+
+// ---------- sensitivity (tornado) ----------
+const TS = [
+  ["Lasting effect of a plain card", "maxEffect", 0.06, 0.20, pct],
+  ["Read the first card", "openWeek1", 0.6, 0.9, pct],
+  ["Card fatigue per week", "fatigue", 0.45, 0.1, (v) => v.toFixed(2)],
+  ["Habit lost per unread week", "forget", 0.6, 0.1, pct],
+  ["Extra effect in a reading week", "salience", 0.1, 0.6, (v) => "+" + pct(v)],
+  ["Week-to-week noise", "sigmaWeek", 0.7, 0.35, (v) => v.toFixed(2)],
+  ["Bag measurement error", "measErr", 0.35, 0.05, (v) => v.toFixed(2)],
+  ["What is measured", "measure", "receipts", "avoidable", (v) => v === "receipts" ? "receipts only" : "edible food"],
+  ["Weekly waste comes as", "weekModel", "items", "smooth", (v) => v === "items" ? "whole products" : "smooth"],
+  ["Own-baseline comparison in the analysis", "useBaseline", false, true, (v) => v ? "on" : "off"],
+  ["Self-selection", "selection", true, false, (v) => v ? "on" : "off"],
+  ["Incentive (dropout)", "incentive", false, true, (v) => v ? "on" : "off"],
+  ["Card weeks", "weeksCard", 2, 8, (v) => v]
+];
+function runTornado() {
+  const RUNS = 150, btn = $("tsRun"), bar = $("tsBar"), res = [];
+  btn.disabled = true; bar.hidden = false; bar.value = 0;
+  const base = S.power(Object.assign({}, state, {seed: state.seed + 31}), RUNS).power;
+  let i = 0;
+  const step = () => {
+    const [label, key, lo, hi, f] = TS[i];
+    const pl = S.power(Object.assign({}, state, {[key]: lo, seed: state.seed + 31}), RUNS).power;
+    const ph = S.power(Object.assign({}, state, {[key]: hi, seed: state.seed + 31}), RUNS).power;
+    res.push({label, lo, hi, f, pl, ph}); i++; bar.value = i / TS.length * 100;
+    if (i < TS.length) setTimeout(step, 0); else done();
+  };
+  const done = () => {
+    btn.disabled = false; bar.hidden = true;
+    res.sort((a, b) => Math.abs(b.ph - b.pl) - Math.abs(a.ph - a.pl));
+    $("tor").innerHTML = `<div class="axis"><span></span><div><span>0%</span><span>50%</span><span>100%</span></div><span></span></div>` + res.map(r => {
+      const a = Math.min(r.pl, r.ph) * 100, b = Math.max(r.pl, r.ph) * 100;
+      return `<div class="r"><span>${r.label}<br><small style="color:var(--ink2)">${r.f(r.lo)} to ${r.f(r.hi)}</small></span><span class="tr"><i style="left:${a}%;width:${Math.max(0.8, b - a)}%"></i><b style="left:${base * 100}%"></b></span><span class="v">${pct(r.pl)} → ${pct(r.ph)}</span></div>`;
+    }).join("");
+    $("tsRes").innerHTML = `Chance of detecting the effect now: <b>${pct(base)}</b>. Biggest lever: <b>${res[0].label.toLowerCase()}</b>.`;
+  };
+  setTimeout(step, 20);
+}
+$("tsRun").addEventListener("click", runTornado);
+
+function drawSurveys() {
+  const sv = last.surveys, r = last.result;
+  const block = (k) => {
+    const s = sv[k]; if (!s.arms.card && !s.arms.control) return "";
+    const P = last.params, hide = k === "exitHelped" ? [!P.tip, !P.comparison, false, !P.ranking, false] : [];
+    return `<div class="q"><b>${s.q}</b>` + s.o.map((o, i) => {
+      if (hide[i]) return "";
+      const c = s.arms.card ? s.arms.card.share[i] : null, k2 = s.arms.control ? s.arms.control.share[i] : null;
+      return `<div class="opt"><span>${o}</span><span class="bars">${c !== null ? `<i style="width:${c * 100}%;background:var(--card)"></i>` : ""}${k2 !== null ? `<i style="width:${k2 * 100}%;background:var(--ctrl)"></i>` : ""}</span><span class="v">${c !== null ? pct(c) : ""}${k2 !== null ? `<small>${pct(k2)}</small>` : ""}</span></div>`;
+    }).join("") + `</div>`;
+  };
+  $("svEntry").innerHTML = ["entryFreq", "entryComp", "entryWhy", "entryMotive"].map(block).join("");
+  $("svExit").innerHTML = ["exitChange", "exitRead", "exitUseful", "exitHelped", "exitKeep"].map(block).join("");
+  const ec = sv.entryFreq.arms, xc = sv.exitChange.arms;
+  $("svEntryN").textContent = `${ec.card.n} card and ${ec.control.n} control households answered.`;
+  $("svExitN").textContent = `${xc.card ? xc.card.n : 0} card and ${xc.control ? xc.control.n : 0} control households answered. Those who stopped logging rarely answer.`;
+  const saidC = xc.card ? xc.card.share[0] + xc.card.share[1] : 0, saidK = xc.control ? xc.control.share[0] + xc.control.share[1] : 0;
+  const cp = sv.entryComp.arms, lessThanOthers = (cp.card.share[0] * cp.card.n + cp.control.share[0] * cp.control.n) / (cp.card.n + cp.control.n);
+  $("svCall").textContent = `${pct(saidC)} of card households and ${pct(saidK)} of control households say they threw away less food, but the card's real effect was ${fmtPct(r.trueAvoidPct)} and the control group barely changed. At entry, ${pct(lessThanOthers)} said they waste less than similar households. Surveys alone would overstate the card's success, which is why the bag measurement matters.`;
+}
+
+// ---------- chart 1: weekly waste ----------
+const s1 = $("s1"), tip1 = $("tip1");
+function series(arm) { return arm.baseWeekly.map((v, i) => ({x: i - arm.baseWeekly.length, y: v, base: true})).concat(arm.weekly.map((w, i) => ({x: i, y: w.kg, base: false, log: w.logging, read: w.reading}))); }
+function drawWeekly() {
+  if (!last) return;
+  const W = s1.clientWidth, H = s1.clientHeight, narrow = W < 520;
+  const m = {l: 46, r: narrow ? 14 : 108, t: 22, b: 34};
+  const A = series(last.arms.card), B = series(last.arms.control);
+  const all = A.concat(B).filter(d => isFinite(d.y));
+  const yMax = Math.max(...all.map(d => d.y)) * 1.15, xMin = A[0].x, xMax = A[A.length - 1].x;
+  const X = (x) => m.l + (x - xMin) / (xMax - xMin || 1) * (W - m.l - m.r), Y = (y) => H - m.b - y / yMax * (H - m.t - m.b);
+  const step = yMax > 2 ? 0.5 : yMax > 1 ? 0.25 : 0.1, ticks = [];
+  for (let v = 0; v <= yMax; v += step) ticks.push(v);
+  const css = getComputedStyle(document.documentElement);
+  let g = ticks.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(step < 0.25 ? 1 : 2)}</text>`).join("");
+  g += `<rect x="${X(xMin) - 6}" y="${m.t}" width="${X(-0.5) - X(xMin) + 6}" height="${H - m.t - m.b}" fill="var(--panel)"/>`;
+  g += `<line x1="${X(-0.5)}" x2="${X(-0.5)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink2)" stroke-dasharray="3 3"/>`;
+  g += `<text x="${X(xMin)}" y="${m.t + 14}">Baseline</text><text x="${X(-0.5) + 8}" y="${m.t + 14}">Card weeks</text>`;
+  const lab = (d) => d.base ? "B" + (d.x - xMin + 1) : "W" + (d.x + 1);
+  A.forEach((d, i) => { if (!narrow || i % 2 === 0 || d.x === 0) g += `<text x="${X(d.x)}" y="${H - m.b + 20}" text-anchor="middle">${lab(d)}</text>`; });
+  g += `<text x="${m.l - 8}" y="${m.t - 4}" text-anchor="end" style="font-size:12px">kg</text>`;
+  const path = (S, col) => { const p = S.filter(d => isFinite(d.y)).map((d, i) => (i ? "L" : "M") + X(d.x).toFixed(1) + "," + Y(d.y).toFixed(1)).join(""); return `<path d="${p}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>` + S.filter(d => isFinite(d.y)).map(d => `<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="4" fill="${col}" stroke="var(--bg)" stroke-width="2"/>`).join(""); };
+  g += path(B, "var(--ctrl)") + path(A, "var(--card)");
+  if (!narrow) {
+    const la = A[A.length - 1], lb = B[B.length - 1];
+    let ya = Y(la.y), yb = Y(lb.y); if (Math.abs(ya - yb) < 18) { if (ya < yb) { ya -= 9; yb += 9; } else { ya += 9; yb -= 9; } }
+    g += `<text class="lab" x="${X(la.x) + 10}" y="${ya + 4}" style="fill:var(--card)">Card</text><text class="lab" x="${X(lb.x) + 10}" y="${yb + 4}">Control</text>`;
+  }
+  g += `<rect id="hov" x="0" y="0" width="${W}" height="${H}" fill="transparent"/><line id="cross" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink2)" opacity="0"/>`;
+  s1.innerHTML = g;
+  const hov = s1.querySelector("#hov"), cross = s1.querySelector("#cross");
+  hov.addEventListener("mousemove", (e) => {
+    const rect = s1.getBoundingClientRect(), px = e.clientX - rect.left;
+    let best = A[0]; for (const d of A) if (Math.abs(X(d.x) - px) < Math.abs(X(best.x) - px)) best = d;
+    const i = A.indexOf(best), b = B[i];
+    cross.setAttribute("x1", X(best.x)); cross.setAttribute("x2", X(best.x)); cross.setAttribute("opacity", 0.5);
+    const extra = best.base ? "Historical week, no card yet" : `${pct(best.read || 0)} read the card · ${pct(best.log)} still logging`;
+    tip1.innerHTML = `<b>${best.base ? "Baseline week " + (best.x - xMin + 1) : "Card week " + (best.x + 1)}</b>Card group ${isFinite(best.y) ? best.y.toFixed(2) : "n/a"} kg<br>Control ${isFinite(b.y) ? b.y.toFixed(2) : "n/a"} kg<br><span style="color:var(--ink2)">${extra}</span>`;
+    tip1.style.opacity = 1;
+    const tx = Math.min(X(best.x) + 12, W - tip1.offsetWidth - 4); tip1.style.left = Math.max(0, tx) + "px"; tip1.style.top = (m.t + 8) + "px";
+  });
+  hov.addEventListener("mouseleave", () => { tip1.style.opacity = 0; cross.setAttribute("opacity", 0); });
+}
+const ro1 = new ResizeObserver(drawWeekly); ro1.observe(s1);
+
+// ---------- household grid ----------
+function drawGrid() {
+  const c = last.arms.card, order = c.grid.map((g, i) => i).sort((a, b) => c.grid[b].filter(v => v === 1).length - c.grid[a].filter(v => v === 1).length);
+  const grid = order.map(i => c.grid[i]);
+  gridOrder = order;
+  const show = grid.slice(0, 80), nW = last.params.weeksCard;
+  $("hh").style.setProperty("--w", nW);
+  const head = `<div class="hdr"><span></span>${Array.from({length: nW}, (_, i) => `<span>${nW > 8 ? "W" : "Week "}${i + 1}</span>`).join("")}</div>`;
+  $("hh").innerHTML = head + show.map((row, r) => `<div><em>${r === 0 || (r + 1) % 10 === 0 ? "HH " + (r + 1) : ""}</em>${row.map((v, w) => `<span tabindex="0" data-h="${r}" data-w="${w}" class="${v === 1 ? "r" : v === 2 ? "x" : ""}"></span>`).join("")}</div>`).join("");
+  $("wk").innerHTML = c.weekly.map((w, i) => `<div class="r"><span>Week ${i + 1}</span><span class="bar"><i style="width:${(w.reading || 0) * 100}%"></i></span><span class="v num">${pct(w.reading || 0)}</span></div>`).join("");
+  const never = Math.round(c.neverRead * 100), done = c.completers, n = last.params.nPerArm;
+  const bb = last.result.byBand, rk = last.params.ranking ? ` Ranking effect on avoidable waste: lowest-waste third ${fmtPct(bb[0])}, middle ${fmtPct(bb[1])}, highest-waste third ${fmtPct(bb[2])}.` : "";
+  $("gridNote").textContent = `${never}% never read a single card. ${done} of ${n} card households and ${last.arms.control.completers} of ${n} control households logged until the last week.` + (grid.length > 80 ? ` Showing 80 of ${grid.length} households.` : "") + rk;
+}
+
+// ---------- household tooltip ----------
+let gridOrder = [];
+const TYPE_NAMES = ["Single parent", "Lives alone", "Couple with children", "Couple, no children", "Other, with children", "Shared or other, no children"];
+const BAND = {low: "lowest-waste third", mid: "middle third", high: "highest-waste third"};
+const tipG = $("tipG");
+function showTip(el) {
+  const r = +el.dataset.h, w = +el.dataset.w, d = last.arms.card.detail[gridOrder[r]], wk = d.weeks[w], P = last.params;
+  const unit = {avoidable: "Edible food waste", total: "Whole bag", receipts: "Receipt estimate"}[P.measure];
+  const state = wk.kg === null ? "Stopped logging" : wk.read ? "Read the card" : "Did not read the card";
+  const kg = wk.kg === null ? "not logged" : `${wk.kg.toFixed(2)} kg (baseline ${d.baseKg.toFixed(2)} kg)`;
+  const eff = wk.red >= 0 ? `${Math.round(wk.red * 100)}% less avoidable waste` : `${Math.round(-wk.red * 100)}% more avoidable waste`;
+  tipG.innerHTML = `<b>Household ${r + 1}, week ${w + 1}</b>${state}<br>${unit}: ${kg}<br>Card effect this week: ${eff}<br><span style="color:var(--ink2)">${d.size} ${d.size === 1 ? "person" : "persons"}, ${TYPE_NAMES[d.type].toLowerCase()}<br>Motive: ${d.motive}${P.ranking ? "<br>Ranking: " + BAND[d.band] : ""}<br>${d.survey.exitChange !== undefined ? `Exit survey: "${S.SURVEY.exitChange.o[d.survey.exitChange]}", usefulness ${5 - d.survey.exitUseful}/5` : "Did not answer the exit survey"}</span>`;
+  const b = el.getBoundingClientRect();
+  tipG.style.opacity = 1;
+  let x = b.right + 10, y = b.top - 10;
+  if (x + tipG.offsetWidth > innerWidth - 8) x = b.left - tipG.offsetWidth - 10;
+  if (x < 8) x = 8;
+  if (y + tipG.offsetHeight > innerHeight - 8) y = innerHeight - tipG.offsetHeight - 8;
+  tipG.style.left = x + "px"; tipG.style.top = Math.max(8, y) + "px";
+}
+const hideTip = () => { tipG.style.opacity = 0; };
+$("hh").addEventListener("mouseover", (e) => { const el = e.target.closest("span[data-h]"); if (el) showTip(el); });
+$("hh").addEventListener("mouseleave", hideTip);
+$("hh").addEventListener("focusin", (e) => { const el = e.target.closest("span[data-h]"); if (el) showTip(el); });
+$("hh").addEventListener("focusout", hideTip);
+$("hh").addEventListener("click", (e) => { const el = e.target.closest("span[data-h]"); if (el) { showTip(el); cardSel = {r: +el.dataset.h, w: +el.dataset.w}; drawCard(); } });
+addEventListener("scroll", hideTip, {passive: true});
+
+// ---------- weekly card ----------
+let cardSel = null;
+const CATS = [["CAT_20",.168,"🐟","Fish"],["CAT_7",.167,"🍎","Fruit and veg"],["CAT_17",.123,"🥔","Vegetables"],["CAT_18",.093,"🥩","Meat"],["CAT_12",.089,"🥛","Dairy"],["CAT_14",.069,"🧀","Cheese"],["CAT_6",.054,"🫐","Berries"],["CAT_19",.054,"🍕","Ready meals"],["CAT_1",.047,"🍞","Bread"],["CAT_10",.032,"🧈","Butter and cream"]];
+const TIPS = {CAT_6:["Eat the ripest berries first",1],CAT_7:["Ripest fruit to the front of the fridge",3],CAT_17:["Soft vegetables? Make a soup",20],CAT_12:["Check the dairy shelf before you shop",2],CAT_1:["Freeze half the loaf today",2],CAT_18:["Freeze meat you won't cook within 2 days",2],CAT_20:["Cook fish the day after you buy it",2],CAT_14:["Wrap cheese in paper, not plastic",1],CAT_19:["Plan one leftovers meal",5],CAT_10:["Freeze leftover cream in ice cubes",3]};
+const krf = (v) => Math.round(v).toLocaleString("sv-SE") + " kr";
+function drawCard() {
+  const c = last.arms.card, P = last.params, nW = P.weeksCard;
+  if (!cardSel || !gridOrder.length) {   // default: the first household that logged every week, last week
+    let r0 = -1, best = -1;   // a household that logged every week, with a clear amount of waste
+    gridOrder.forEach((i, r) => { const dd = c.detail[i], b = dd.baseLog.reduce((x, y) => x + y, 0);
+      if (dd.weeks.every(w => w.kg !== null) && b > best) { best = b; r0 = r; } });
+    cardSel = {r: Math.max(0, r0), w: nW - 1};
+  }
+  const idx = gridOrder[cardSel.r], d = c.detail[idx], w = Math.min(cardSel.w, nW - 1);
+  if (d.weeks[w].kg === null) { $("lmCard").innerHTML = `<p class="sub">Household ${cardSel.r + 1} stopped logging before week ${w + 1}, so there is no card. Pick another cell.</p>`; $("cardNote").textContent = ""; return; }
+  const base = d.baseLog.reduce((a, b) => a + b, 0) / d.baseLog.length, goal = base * 0.9;
+  const kgs = d.avoidLog.map((v, i) => d.weeks[i].kg === null ? null : Math.round(v * 10) / 10);
+  const kg = kgs[w], wasteKr = kg * P.krPerKg, co2 = kg * P.co2PerKg, spend = d.size * 290;
+  const kept = (base - kg) * P.krPerKg;
+  let running = 0; for (let i = 0; i <= w; i++) if (kgs[i] !== null) running += Math.max(0, (base - kgs[i]) * P.krPerKg);
+  // category split: real shares, varied per household
+  let a = (idx + 1) * 2654435761 % 4294967296;
+  const u = () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; };
+  const sh = CATS.map(([id, s, ic, nm]) => [id, s * Math.exp(1.2 * (u() - 0.5)), ic, nm]);
+  const tot = sh.reduce((t, x) => t + x[1], 0);
+  const top = sh.sort((x, y) => y[1] - x[1]).slice(0, 3), mx = top[0][1];
+  const [tip, mins] = TIPS[top[0][0]] || ["Take a photo of the fridge before you shop", 1];
+  // mini chart
+  const Wd = 266, H = 96, pad = 16, n = 1 + nW, step = (Wd - 8) / n, bw = Math.min(30, step - 6);
+  const vals = [base, ...kgs.slice(0, w + 1)], topv = Math.max(...vals.filter(v => v !== null), base * 1.25, 0.1);
+  const Y = (v) => pad + (H - 2 * pad) * (1 - v / topv);
+  let svg = `<svg viewBox="0 0 ${Wd} ${H}" width="100%" role="img" aria-label="Edible food waste per week against the usual week">`;
+  for (let i = 0; i < n; i++) {
+    const x = 4 + i * step + (step - bw) / 2, lab = i === 0 ? "Usual" : "W" + i, v = i === 0 ? base : (i - 1 <= w ? kgs[i - 1] : undefined);
+    if (v !== undefined && v !== null) {
+      const cur = i - 1 === w, fill = i === 0 ? "#c9d3cc" : cur ? "#2f6b45" : "#8fb39b";
+      svg += `<rect x="${x.toFixed(1)}" y="${Y(v).toFixed(1)}" width="${bw}" height="${Math.max(2, (H - 2 * pad) * v / topv).toFixed(1)}" rx="4" fill="${fill}"/>`;
+      if (i === 0 || cur) svg += `<text x="${(x + bw / 2).toFixed(1)}" y="${(Y(v) - 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="#1d2a22" paint-order="stroke" stroke="#fff" stroke-width="3">${v.toFixed(1)} kg</text>`;
+    } else svg += `<rect x="${x.toFixed(1)}" y="${H - pad - 8}" width="${bw}" height="8" rx="4" fill="none" stroke="#c9d3cc" stroke-dasharray="3 2"/>`;
+    svg += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9.5" fill="#5f6b63">${lab}</text>`;
+  }
+  svg += `<line x1="4" x2="${Wd - 4}" y1="${Y(goal).toFixed(1)}" y2="${Y(goal).toFixed(1)}" stroke="#c7811a" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${Wd - 4}" y="${(Y(goal) - 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#c7811a">goal</text></svg>`;
+  const dots = Array.from({length: nW}, (_, i) => `<span class="dot ${i <= w && kgs[i] !== null ? (kgs[i] <= goal ? "on" : "miss") : ""}"></span>`).join("");
+  const good = kept > 0.5;
+  $("lmCard").innerHTML = `<article class="lm"><header><span class="brand">Lagom Mat</span><span class="wkp">Week ${w + 1} of ${nW}</span></header>
+<p class="head ${good ? "good" : ""}">${good ? "🎉 You kept " + krf(kept) + " out of the bin" : "About your usual week"}</p>
+<div class="hero"><b>${krf(wasteKr)}</b><small>of edible food in the bin</small></div>
+<div class="chips"><span>⚖️ ${kg.toFixed(1)} kg</span><span>🌍 ${co2.toFixed(1)} kg CO₂e</span><span>🛒 ${Math.round(100 * wasteKr / spend)}% of spend</span></div>
+<div class="sec">${svg}</div>
+<div class="sec prog"><div><small>Kept out of the bin so far</small><b>${krf(running)}</b></div><div class="dots" title="Weeks at or below the goal">${dots}</div></div>
+<div class="sec"><small class="lbl">Where it came from</small>${top.map(([id, s, ic, nm]) => `<div class="cr"><span class="ic">${ic}</span><span>${nm}</span><span class="cb"><i style="width:${Math.max(6, 100 * s / mx).toFixed(0)}%"></i></span><span class="cv">${krf(wasteKr * s / tot)}</span></div>`).join("")}</div>
+<div class="tipx"><span class="ic big">${top[0][2]}</span><div><small>This week, try</small><b>${tip}</b><span class="min">⏱ ${mins} min</span></div></div>
+<footer>Solid food only · estimates · simulated household</footer></article>`;
+  $("cardNote").textContent = `Household ${cardSel.r + 1} in the grid, week ${w + 1}: ${d.size} ${d.size === 1 ? "person" : "persons"}, motive ${d.motive}, ${d.weeks[w].read ? "read" : "did not read"} the card this week.`;
+}
+
+// ---------- power curve ----------
+const s3 = $("s3"), tip3 = $("tip3"), NGRID = [10, 20, 30, 40, 60, 80, 100, 150, 200, 300];
+function drawPower() {
+  const W = s3.clientWidth, H = s3.clientHeight, m = {l: 46, r: 16, t: 14, b: 36};
+  const X = (n) => m.l + Math.log(n / 10) / Math.log(30) * (W - m.l - m.r), Y = (p) => H - m.b - p * (H - m.t - m.b);
+  let g = [0, .2, .4, .6, .8, 1].map(p => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${Y(p) + 4}" text-anchor="end">${p * 100}%</text>`).join("");
+  g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(.8)}" y2="${Y(.8)}" stroke="var(--ink2)" stroke-dasharray="4 3"/><text x="${W - m.r}" y="${Y(.8) - 6}" text-anchor="end">80% target</text>`;
+  NGRID.forEach((n, i) => { if (W > 520 || i % 2 === 0) g += `<text x="${X(n)}" y="${H - m.b + 20}" text-anchor="middle">${n}</text>`; });
+  g += `<text x="${(W + m.l) / 2}" y="${H - 2}" text-anchor="middle">Households per group</text>`;
+  g += `<line x1="${X(state.nPerArm)}" x2="${X(state.nPerArm)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--gold)" stroke-width="2"/><text x="${X(state.nPerArm) + 6}" y="${m.t + 12}">your design</text>`;
+  if (pwCurve) {
+    const pts = pwCurve.filter(d => d.power !== null);
+    g += `<path d="${pts.map((d, i) => (i ? "L" : "M") + X(d.n) + "," + Y(d.power)).join("")}" fill="none" stroke="var(--card)" stroke-width="2.5"/>`;
+    g += pts.map(d => `<circle class="pt" data-n="${d.n}" cx="${X(d.n)}" cy="${Y(d.power)}" r="6" fill="var(--card)" stroke="var(--bg)" stroke-width="2"/>`).join("");
+  } else g += `<text x="${(W + m.l) / 2}" y="${H / 2}" text-anchor="middle">Press “Run the power curve”</text>`;
+  s3.innerHTML = g;
+  for (const c of s3.querySelectorAll(".pt")) {
+    c.addEventListener("mouseenter", () => { const d = pwCurve.find(x => x.n === +c.dataset.n); tip3.innerHTML = `<b>${d.n} households per group</b>Detected in ${pct(d.power)} of 200 runs<br>Typical estimate ${fmtPct(d.median)} (80% of runs ${fmtPct(d.p10)} to ${fmtPct(d.p90)})`; tip3.style.opacity = 1; tip3.style.left = Math.min(+c.getAttribute("cx") + 10, W - tip3.offsetWidth - 4) + "px"; tip3.style.top = Math.max(0, +c.getAttribute("cy") - 70) + "px"; });
+    c.addEventListener("mouseleave", () => { tip3.style.opacity = 0; });
+  }
+}
+const ro3 = new ResizeObserver(drawPower); ro3.observe(s3);
+
+function runPower() {
+  const btn = $("pwRun"), bar = $("pwBar"), RUNS = 200, total = NGRID.length * RUNS;
+  btn.disabled = true; bar.hidden = false; bar.value = 0; pwCurve = NGRID.map(n => ({n, power: null}));
+  let i = 0;
+  const step = () => {
+    const n = NGRID[i], res = S.power(Object.assign({}, state, {nPerArm: n, seed: state.seed + 17}), RUNS);
+    Object.assign(pwCurve[i], res); i++; bar.value = i / NGRID.length * 100; drawPower();
+    if (i < NGRID.length) setTimeout(step, 0);
+    else {
+      btn.disabled = false; bar.hidden = true;
+      const need = pwCurve.find(d => d.power >= 0.8), here = S.power(Object.assign({}, state, {seed: state.seed + 17}), RUNS);
+      $("pwRes").innerHTML = `With <b>${state.nPerArm}</b> per group the effect is detected in <b>${pct(here.power)}</b> of runs. ` + (need ? `80% needs about <b>${need.n}</b> per group.` : `Even 300 per group stays below 80%.`);
+    }
+  };
+  setTimeout(step, 20);
+}
+
+// ---------- events ----------
+for (const k of RANGES) $(k).addEventListener("input", () => { state[k] = +$(k).value; if (["maxEffect","salience","openWeek1","fatigue","forget"].includes(k)) preset = "custom"; syncUI(); run(); });
+for (const k of CHECKS) $(k).addEventListener("change", () => { state[k] = $(k).checked; syncUI(); run(); });
+for (const k of SEGS) $(k).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state[k] = b.dataset.v; syncUI(); run(); });
+$("preset").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; preset = b.dataset.p; Object.assign(state, PRESETS[preset]); syncUI(); run(); });
+$("rerun").addEventListener("click", () => { state.seed = state.seed % 9999 + 1; syncUI(); run(); });
+$("reset").addEventListener("click", () => { state = Object.assign({}, S.DEFAULTS); preset = "central"; syncUI(); run(); });
+$("pwRun").addEventListener("click", runPower);
+
+load(); syncUI(); run();
+}
+</script>
+</body>
+</html>

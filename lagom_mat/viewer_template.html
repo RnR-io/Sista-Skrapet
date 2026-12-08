@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<!-- Template for lagom_mat/viewer.py. Detection rates over many trials in MEAS are from the 7 Dec 2026 runs; update them after rerunning run_lagom_mat.py --trials. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lagom Mat: one simulated trial, household by household</title>
+<style>
+:root{--bg:#0f1512;--panel:#18201c;--line:#2a3530;--ink:#e6eee8;--ink2:#9fb0a6;--card:#5fbf86;--cardd:#2a3b32;--ctrl:#7f93a6;--ctrld:#2c343c;--base:#4a5550;--gold:#e0b553}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6f3;--panel:#fff;--line:#dfe5e0;--ink:#1d2a22;--ink2:#5f6b63;--card:#2f8a55;--cardd:#cfe3d6;--ctrl:#58708a;--ctrld:#d3dbe3;--base:#b9c2bc;--gold:#b7851a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+.wrap{max-width:1320px;margin:0 auto;padding:28px 22px 60px}
+h1{font-size:30px;line-height:1.15;margin:0 0 8px;letter-spacing:-.01em}h2{font-size:19px;margin:0 0 6px}
+.lead{color:var(--ink2);max-width:80ch;margin:0 0 18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:6px 0 22px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font-size:26px;font-variant-numeric:tabular-nums}.kpi span{color:var(--ink2);font-size:13px}.kpi .det{color:var(--card)}.kpi .no{color:var(--ink2)}
+.main{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.main{grid-template-columns:minmax(0,1fr) 340px}}
+@media(min-width:1240px){.main{grid-template-columns:minmax(0,1fr) 680px}.sidein{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}.sidein .lm,.sidein .nocard{margin-top:0}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 12px;font-size:13px;color:var(--ink2)}
+.ctl button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}.ctl button[aria-pressed=true]{background:var(--cardd);border-color:var(--card)}
+.grp{margin-top:12px}.grp h3{font-size:14px;margin:0 0 6px;color:var(--ink2);font-weight:600}
+.g{display:grid;grid-template-columns:58px repeat(4,14px) 8px repeat(4,minmax(0,1fr));gap:2px 3px;font-size:11px}
+.g .hd.bh{font-size:9px}
+.g .hd{color:var(--ink2);text-align:center;padding-bottom:3px}.g .id{color:var(--ink2);font-variant-numeric:tabular-nums;line-height:13px;cursor:default}
+.c{height:13px;border-radius:3px;position:relative;cursor:pointer;background:var(--base);opacity:.55}
+.c i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:currentColor;opacity:.0}
+.c.b{background:transparent;box-shadow:inset 0 0 0 1px var(--base);opacity:1}.c.r{background:var(--card);opacity:1}.c.n{background:var(--cardd);opacity:1}.c.k{background:var(--ctrl);opacity:.85}
+.c.x{background:transparent;outline:1px dashed var(--ink2);outline-offset:-1px;opacity:.6}
+.c.sel{outline:2px solid var(--gold);outline-offset:0;opacity:1}.c:hover{outline:2px solid var(--ink);outline-offset:0}
+.c em{position:absolute;right:2px;top:3px;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.9}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:12px}.key i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.side{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto;border-radius:14px}
+.st h2{font-size:16px}.st .sub{color:var(--ink2);font-size:12.5px;margin:0 0 8px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12.5px;margin:6px 0 4px}.facts dt{color:var(--ink2)}.facts dd{margin:0;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;background:var(--cardd)}
+.sec{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+/* the card */
+.lm{background:#fff;color:#1d2a22;border-radius:16px;max-width:300px;padding:15px 15px 10px;box-shadow:0 2px 10px #0005;font-size:12.5px;line-height:1.35;margin-top:10px}
+.lm header{display:flex;justify-content:space-between;align-items:center}.lm .brand{font-weight:700;color:#2f6b45;letter-spacing:.05em;text-transform:uppercase;font-size:11px}
+.lm .wkp{font-size:11px;color:#5f6b63;background:#eef2ee;border-radius:10px;padding:2px 8px}
+.lm .head{font-weight:600;margin:10px 0 2px;font-size:13.5px}.lm .head.good{color:#2f6b45}
+.lm .hero b{font-size:34px;line-height:1.1;display:block}.lm .hero small{color:#5f6b63}
+.lm .chips{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 2px}.lm .chips span{background:#f2f5f2;border-radius:10px;padding:3px 7px;font-size:11px}
+.lm .s2{border-top:1px solid #edf0ed;margin-top:8px;padding-top:8px}.lm .lbl,.lm .prog small,.lm .tipx small{color:#5f6b63;font-size:11px;display:block}
+.lm .prog{display:flex;justify-content:space-between;align-items:center}.lm .prog b{font-size:18px;color:#2f6b45}
+.lm .dots{display:flex;gap:5px}.lm .dot{width:12px;height:12px;border-radius:50%;border:1.5px solid #c9d3cc}.lm .dot.on{background:#2f6b45;border-color:#2f6b45}.lm .dot.miss{background:#c9d3cc}
+.lm .cr{display:grid;grid-template-columns:20px 96px 1fr 44px;align-items:center;gap:6px;margin-top:5px}
+.lm .cb{background:#f2f5f2;border-radius:4px;height:8px}.lm .cb i{display:block;height:8px;border-radius:4px;background:#8fb39b}.lm .cv{text-align:right;font-size:11px}
+.lm .ic{font-size:15px}.lm .ic.big{font-size:26px}
+.lm .tipx{display:flex;gap:10px;align-items:center;background:#eaf4ec;border-radius:10px;padding:9px;margin-top:10px}.lm .tipx b{display:block;font-size:13px}
+.lm .min{font-size:11px;color:#2f6b45}.lm footer{color:#8a948d;font-size:10px;margin-top:8px;text-align:center}
+.nocard{color:var(--ink2);font-size:13px;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:12px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.foot{color:var(--ink2);font-size:13px;margin-top:10px;max-width:90ch}
+
+.intro{color:var(--ink2);margin:4px 0 16px;max-width:none;text-align:justify;hyphens:auto}
+.ms{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.ms{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.forest{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 12px 8px}
+#forest{width:100%;height:300px;display:block}#forest text{fill:var(--ink2);font-size:12px}
+.fkey{display:flex;gap:16px;font-size:12px;color:var(--ink2);margin-top:4px}.lk{display:inline-block;width:16px;height:0;border-top:2px dashed var(--ink2);margin-right:6px;vertical-align:3px}.lk.truth{border-top:2px solid var(--gold)}
+.mcards{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:620px){.mcards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.mc{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:11px 13px}
+.mc.ok{border-left-color:var(--card)}.mc.mid{border-left-color:var(--gold)}.mc.bad{border-left-color:#c0614f}
+.mc h4{margin:0 0 4px;font-size:14px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.mc h4 em{font-style:normal;font-size:11px;padding:1px 8px;border-radius:9px;background:var(--cardd);white-space:nowrap}
+.mc p{margin:0 0 8px;font-size:12.5px;color:var(--ink2);text-align:justify;hyphens:auto}
+.mc .nums{display:flex;gap:14px;font-size:12px;color:var(--ink2)}.mc .nums b{display:block;font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
+.take{margin:18px 0 6px;padding:12px 14px;border-radius:10px;background:var(--cardd);text-align:justify;hyphens:auto}
+.howh{font-size:15px;margin:22px 0 10px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));counter-reset:st}
+.steps li{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12.5px;position:relative}
+.steps li b{display:block;font-size:13.5px;margin-bottom:3px}.steps li span{color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>One simulated Phase 2 trial, household by household</h1>
+ <p class="lead" id="lead"></p>
+ <div class="kpis" id="kpis"></div>
+ <div class="main">
+  <div class="panel">
+   <h2>Households (rows) by week (columns)</h2>
+   <p class="foot" style="margin:0">Four baseline weeks (B1 to B4, narrow), then four card weeks (W1 to W4). Hover a cell to see the household that week and the card it got. Click to keep it in view.</p>
+   <div class="ctl">Sort rows: <button data-s="id" aria-pressed="true">Household id</button><button data-s="read" aria-pressed="false">Most reading first</button><button data-s="waste" aria-pressed="false">Most waste first</button></div>
+   <div class="grp"><h3>Card group (<span id="nCard"></span> households)</h3><div class="g" id="gCard"></div></div>
+   <div class="grp"><h3>Control group (<span id="nCtrl"></span> households, no card)</h3><div class="g" id="gCtrl"></div></div>
+   <div class="key">
+    <span><i style="box-shadow:inset 0 0 0 1px var(--base)"></i>Baseline week (no card yet)</span>
+    <span><i style="background:var(--card)"></i>Read the card</span>
+    <span><i style="background:var(--cardd)"></i>Did not read</span>
+    <span><i style="background:var(--ctrl)"></i>Control, logging</span>
+    <span><i style="outline:1px dashed var(--ink2);outline-offset:-1px"></i>Stopped logging</span>
+    <span><i style="background:#fff;border-radius:50%;width:9px;height:9px"></i>Goal met (10 % below usual week)</span>
+   </div>
+  </div>
+  <aside class="side"><div class="panel st" id="side"></div></aside>
+ </div>
+
+ <div class="panel" style="margin-top:22px">
+  <h2>What each measure saw in this trial</h2>
+  <p class="intro">The card really cut the card group's edible waste in this trial. A real study cannot see that truth: it only sees what it measures. Here are the same households measured four ways. Each bar is the measured change in the card group compared with the control group, with its 95 % confidence interval. A measure "detects" the card when the whole interval stays left of zero.</p>
+  <div class="ms">
+   <div class="forest"><svg id="forest" role="img" aria-label="Measured effect and 95% confidence interval for each measure"></svg>
+    <div class="fkey"><span><i class="lk zero"></i>No effect</span><span><i class="lk truth"></i>True effect in this trial</span></div></div>
+   <div class="mcards" id="mcards"></div>
+  </div>
+  <div class="take"><b>Takeaway.</b> <span id="takeTxt"></span></div>
+  <h3 class="howh">How this trial was made</h3>
+  <ol class="steps">
+   <li><b>🏘️ Households</b><span><span id="nHH"></span> households drawn from the 2025 mix of Hjorthagen-Värtahamnen, split into a card and a control group.</span></li>
+   <li><b>🧾 Receipts</b><span>Weekly shopping drawn from the real Sista Skräpet product catalogue, 9.7 kg of solid food per person.</span></li>
+   <li><b>⚙️ Pipeline</b><span>The Sista Skräpet code (Steps 1 to 3) run unchanged on all receipt lines.</span></li>
+   <li><b>🗑️ True waste</b><span>Each product is thrown away or not, calibrated to 16 kg of edible food per person and year.</span></li>
+   <li><b>💌 Card</b><span>From week <span id="wk1"></span> the card group reads the card or not, builds a habit and wastes less (Lagom Mat simulator).</span></li>
+   <li><b>📋 Logs and surveys</b><span>Bags in quarters, edible food in 0.1 kg, a weekly check-in and start and exit surveys.</span></li>
+  </ol>
+  <p class="foot">Solid food only: milk, drinks and juice are poured away and left out. Everything on this page is simulated, not pilot data.</p>
+ </div>
+</div>
+<script>
+const DATA = /*DATA*/;
+const $ = (id) => document.getElementById(id);
+const krf = (v) => Math.round(v).toLocaleString("sv-SE") + " kr";
+const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(0) + "%";
+const ICON = {CAT_0:"🥫",CAT_1:"🍞",CAT_2:"🌭",CAT_3:"🍿",CAT_4:"🧊",CAT_5:"🍫",CAT_6:"🫐",CAT_7:"🍎",CAT_8:"🧃",CAT_9:"🥤",CAT_10:"🧈",CAT_11:"🌾",CAT_12:"🥛",CAT_13:"🥜",CAT_14:"🧀",CAT_15:"🍚",CAT_16:"🍝",CAT_17:"🥔",CAT_18:"🥩",CAT_19:"🍕",CAT_20:"🐟",CAT_21:"🥚",CAT_22:"🧂",CAT_23:"☕"};
+const SHORT = {CAT_0:"Canned food",CAT_1:"Bread",CAT_2:"Ham and sausage",CAT_3:"Snacks",CAT_4:"Frozen food",CAT_5:"Sweets",CAT_6:"Berries",CAT_7:"Fruit and veg",CAT_8:"Juice and jam",CAT_9:"Drinks",CAT_10:"Butter and cream",CAT_11:"Cereal and flour",CAT_12:"Dairy",CAT_13:"Nuts",CAT_14:"Cheese",CAT_15:"Rice",CAT_16:"Pasta",CAT_17:"Vegetables",CAT_18:"Meat",CAT_19:"Ready meals",CAT_20:"Fish",CAT_21:"Eggs",CAT_22:"Sauces",CAT_23:"Coffee and tea"};
+const HH = DATA.hh, NB = DATA.meta.nb, NC = DATA.meta.nc;
+
+// header
+const E = Object.fromEntries(DATA.eff.map(e => [e.m, e]));
+const tr = E["Truth, avoidable waste"], ed = E["Edible food logged separately (0.1 kg)"], wb = E["Bin logs, whole bag"], rc = E["Receipts only (Method A)"];
+$("lead").textContent = `${HH.length} simulated households, ${DATA.meta.lines.toLocaleString("en")} receipt lines through the Sista Skräpet pipeline. In card weeks the card cut the card group's avoidable waste by ${DATA.meta.meanred}% on average. This is what each way of measuring would have reported.`;
+const kpi = (e, label) => `<div class="kpi"><b>${sgn(e.e)}</b><span>${label}<br><span class="${e.p < 0.05 && e.e < 0 ? "det" : "no"}">${e.p < 0.05 && e.e < 0 ? "detected" : "not detected"} (p = ${e.p.toFixed(3)})</span></span></div>`;
+$("kpis").innerHTML = kpi(tr, "true change in avoidable waste vs control") + kpi(ed, "edible food logged on its own") + kpi(wb, "whole bag, logged in quarters") + kpi(rc, "receipts only (purchases × waste rate)");
+const MEAS = [
+  ["Truth, avoidable waste", "The truth", "What the card really did to edible waste. Only known because this is a simulation.", {60: 10, 200: 80}],
+  ["Edible food logged separately (0.1 kg)", "Edible food logged on its own", "The household notes edible food it throws away, in 0.1 kg steps. The measurement Phase 2 should use.", {60: 10, 200: 80}],
+  ["Bin logs, whole bag", "Whole bag", "Bags logged in quarters. Mixes edible food with peel, bones and coffee grounds the card cannot change.", {60: 3, 200: 33}],
+  ["Receipts only (Method A)", "Receipts only", "Purchases × a fixed waste rate per category. Sees only shopping, and households that waste less buy almost the same.", {60: 0, 200: 0}]
+];
+function drawForest() {
+  const svg = $("forest"), W = svg.clientWidth || 480, H = 300, m = {l: 150, r: 18, t: 14, b: 34};
+  const rows = MEAS.map(([k, lab]) => [lab.replace(" logged on its own", " logged"), E[k]]);
+  const lo = Math.min(-50, ...rows.map(r => r[1].lo)), hi = Math.max(20, ...rows.map(r => r[1].hi));
+  const X = (v) => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r), rowH = (H - m.t - m.b) / rows.length;
+  let g = "";
+  for (let v = Math.ceil(lo / 10) * 10; v <= hi; v += 10) g += `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--line)"/><text x="${X(v)}" y="${H - m.b + 16}" text-anchor="middle">${v > 0 ? "+" : ""}${v}%</text>`;
+  g += `<line x1="${X(0)}" x2="${X(0)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink2)" stroke-dasharray="4 3"/>`;
+  g += `<line x1="${X(tr.e)}" x2="${X(tr.e)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--gold)" stroke-width="1.5"/>`;
+  rows.forEach(([lab, e], i) => {
+    const y = m.t + rowH * (i + .5), det = e.p < 0.05 && e.e < 0, col = det ? "var(--card)" : "var(--ink2)";
+    g += `<text x="${m.l - 10}" y="${y + 4}" text-anchor="end" style="fill:var(--ink);font-size:12.5px">${lab}</text>`;
+    g += `<line x1="${X(e.lo)}" x2="${X(e.hi)}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="6" stroke-linecap="round" opacity=".45"/>`;
+    g += `<circle cx="${X(e.e)}" cy="${y}" r="6.5" fill="${col}" stroke="var(--bg)" stroke-width="2"/>`;
+    g += `<text x="${X(e.e)}" y="${y - 12}" text-anchor="middle" style="fill:var(--ink);font-weight:600">${sgn(e.e)}</text>`;
+  });
+  g += `<text x="${(m.l + W - m.r) / 2}" y="${H - 4}" text-anchor="middle">change in the card group vs control (left = less waste)</text>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+}
+$("mcards").innerHTML = MEAS.map(([k, lab, txt, rate]) => {
+  const e = E[k], det = e.p < 0.05 && e.e < 0, cl = rate[200] >= 60 ? "ok" : rate[200] >= 20 ? "mid" : "bad";
+  return `<div class="mc ${cl}"><h4>${lab}<em>${det ? "detected here" : "not detected here"}</em></h4><p>${txt}</p>
+<div class="nums"><span><b>${sgn(e.e)}</b>this trial (p ${e.p.toFixed(2)})</span><span><b>${rate[60]}%</b>of trials, 60/group</span><span><b>${rate[200]}%</b>of trials, 200/group</span></div></div>`;
+}).join("");
+$("takeTxt").textContent = `In this single trial the true cut was ${sgn(tr.e)}, but even the truth was not statistically clear with 60 households per group, because weekly waste is very uneven when products are thrown away whole. Over many simulated trials, logging edible food on its own detects the card as often as the truth, and with about 200 households per group it does so in 8 out of 10 trials. The whole bag rarely detects it. Receipts never do: they measure shopping, not waste.`;
+$("nHH").textContent = HH.length; $("wk1").textContent = NB + 1;
+drawForest(); new ResizeObserver(drawForest).observe($("forest"));
+// grid
+let sortBy = "id", sel = null, pinned = false;
+const readN = (h) => h.weeks.filter(w => w.rd).length;
+const wasteM = (h) => h.weeks.filter(w => w.ph === "b").reduce((s, w) => s + (w.ta || 0), 0);
+function cls(h, w) {
+  if (!w.act || (w.ph === "c" && w.el === undefined)) return "x";
+  if (w.ph === "b") return "b";
+  if (h.arm === "control") return "k";
+  return w.rd ? "r" : "n";
+}
+function drawGrid() {
+  for (const [arm, el, nEl] of [["card", "gCard", "nCard"], ["control", "gCtrl", "nCtrl"]]) {
+    let list = HH.map((h, i) => [h, i]).filter(([h]) => h.arm === arm);
+    if (sortBy === "read") list.sort((a, b) => readN(b[0]) - readN(a[0]));
+    if (sortBy === "waste") list.sort((a, b) => wasteM(b[0]) - wasteM(a[0]));
+    $(nEl).textContent = list.length;
+    let s = `<span></span>` + Array.from({length: NB}, (_, i) => `<span class="hd bh">B${i + 1}</span>`).join("") + "<span></span>" + Array.from({length: NC}, (_, i) => `<span class="hd">W${i + 1}</span>`).join("");
+    for (const [h, i] of list) {
+      s += `<span class="id">${h.id.replace("HH", "HH ")}</span>`;
+      h.weeks.forEach((w, j) => {
+        if (j === NB) s += "<span></span>";
+        const goal = w.card && w.card.kg <= w.card.goal;
+        s += `<span class="c ${cls(h, w)}${sel && sel[0] === i && sel[1] === j ? " sel" : ""}" data-i="${i}" data-j="${j}" tabindex="0">${goal ? "<em></em>" : ""}</span>`;
+      });
+    }
+    $(el).innerHTML = s;
+  }
+}
+function cardHTML(c) {
+  const hist = c.hist.split("|").map(p => p.split(":")).map(([k, m]) => [+k, m === "1"]);
+  const cats = c.cats ? c.cats.split("|").map(p => p.split(":")).map(([id, v]) => [id, +v]) : [];
+  const mx = Math.max(1, ...cats.map(x => x[1]));
+  const Wd = 266, H = 96, pad = 16, n = 1 + c.n, step = (Wd - 8) / n, bw = 30;
+  const vals = [c.base, ...hist.map(x => x[0])], top = Math.max(...vals, c.base * 1.25, 0.1), Y = (v) => pad + (H - 2 * pad) * (1 - v / top);
+  let svg = `<svg viewBox="0 0 ${Wd} ${H}" width="100%" role="img" aria-label="Edible food waste per week against the usual week">`;
+  for (let i = 0; i < n; i++) {
+    const x = 4 + i * step + (step - bw) / 2, lab = i === 0 ? "Usual" : "W" + i, v = i === 0 ? c.base : (i <= hist.length ? hist[i - 1][0] : undefined);
+    if (v !== undefined) {
+      const cur = i === hist.length, fill = i === 0 ? "#c9d3cc" : cur ? "#2f6b45" : "#8fb39b";
+      svg += `<rect x="${x.toFixed(1)}" y="${Y(v).toFixed(1)}" width="${bw}" height="${Math.max(2, (H - 2 * pad) * v / top).toFixed(1)}" rx="4" fill="${fill}"/>`;
+      if (i === 0 || cur) svg += `<text x="${(x + bw / 2).toFixed(1)}" y="${(Y(v) - 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="#1d2a22" paint-order="stroke" stroke="#fff" stroke-width="3">${v.toFixed(1)} kg</text>`;
+    } else svg += `<rect x="${x.toFixed(1)}" y="${H - pad - 8}" width="${bw}" height="8" rx="4" fill="none" stroke="#c9d3cc" stroke-dasharray="3 2"/>`;
+    svg += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9.5" fill="#5f6b63">${lab}</text>`;
+  }
+  svg += `<line x1="4" x2="${Wd - 4}" y1="${Y(c.goal).toFixed(1)}" y2="${Y(c.goal).toFixed(1)}" stroke="#c7811a" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${Wd - 4}" y="${(Y(c.goal) - 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#c7811a">goal</text></svg>`;
+  const dots = Array.from({length: c.n}, (_, i) => `<span class="dot ${i < hist.length ? (hist[i][1] ? "on" : "miss") : ""}"></span>`).join("");
+  const good = c.head.startsWith("You kept");
+  return `<article class="lm"><header><span class="brand">Lagom Mat</span><span class="wkp">Week ${c.cw} of ${c.n}</span></header>
+<p class="head ${good ? "good" : ""}">${good ? "🎉 " : ""}${c.head}</p>
+<div class="hero"><b>${krf(c.kr)}</b><small>of edible food in the bin</small></div>
+<div class="chips"><span>⚖️ ${c.kg.toFixed(1)} kg</span><span>🌍 ${c.co2.toFixed(1)} kg CO₂e</span><span>🛒 ${Math.round(100 * c.share)}% of spend</span></div>
+<div class="s2">${svg}</div>
+<div class="s2 prog"><div><small>Kept out of the bin so far</small><b>${krf(c.run)}</b></div><div class="dots">${dots}</div></div>
+<div class="s2"><small class="lbl">Where it came from</small>${cats.map(([id, v]) => `<div class="cr"><span class="ic">${ICON[id] || "🍽"}</span><span>${SHORT[id] || id}</span><span class="cb"><i style="width:${Math.max(6, 100 * v / mx).toFixed(0)}%"></i></span><span class="cv">${krf(v)}</span></div>`).join("")}</div>
+<div class="tipx"><span class="ic big">${ICON[c.acat] || "💡"}</span><div><small>This week, try</small><b>${c.act}</b><span class="min">⏱ ${c.mins} min</span></div></div>
+<footer>Solid food only · estimates · simulated household</footer></article>`;
+}
+function showSide(i, j) {
+  const h = HH[i], w = h.weeks[j], isB = w.ph === "b";
+  const wl = isB ? `baseline week ${j + 1}` : `card week ${j - NB + 1}`;
+  const state = !w.act ? "Stopped logging" : isB ? "Baseline, logging waste" : h.arm === "control" ? "Control group, logging waste" : w.rd ? "Read the card" : "Did not read the card";
+  const f = (v, u = " kg") => v === undefined || v === null ? "not logged" : v.toFixed(2) + u;
+  let s = `<h2>${h.id.replace("HH", "Household ")} · ${wl}</h2>
+<p class="sub">${h.size} ${h.size === 1 ? "person" : "persons"}, ${h.type.toLowerCase()} · motive: ${h.motive} · <span class="pill">${h.arm === "card" ? "card group" : "control group"}</span></p>
+<p style="margin:4px 0 0;font-weight:600">${state}${!isB && h.arm === "card" && w.act ? `, ${Math.round((w.red || 0) * 100)}% less avoidable waste than usual` : ""}</p>
+<dl class="facts">
+<dt>Bought (solid food)</dt><dd>${f(w.tp)} · ${w.sp !== undefined ? krf(w.sp) : ""}</dd>
+<dt>True edible waste</dt><dd>${f(w.ta)}</dd>
+<dt>Logged edible food</dt><dd>${f(w.el)}</dd>
+<dt>Logged bags</dt><dd>${w.bq === undefined ? "not logged" : (w.bq / 4).toFixed(2) + " bags of 10 l"}</dd>
+<dt>Receipt estimate</dt><dd>${f(w.rk)}${w.rs !== undefined ? " · " + krf(w.rs) : ""}</dd>
+${w.ci ? `<dt>Weekly check-in</dt><dd>${h.arm === "card" ? `read: ${w.ci.read.toLowerCase()}, tried tip: ${w.ci.tip.toLowerCase()}, ` : ""}${w.ci.min} min logging</dd>` : ""}
+</dl>
+<div class="sec"><dl class="facts" style="margin:0">
+<dt>Start survey</dt><dd>food in the bin ${h.entry.freq.toLowerCase()}; thinks it wastes ${h.entry.comp.toLowerCase()} than similar households; main reason: ${h.entry.why.toLowerCase()}</dd>
+<dt>Exit survey</dt><dd>${h.exit ? `threw away ${h.exit.less.toLowerCase()}${h.exit.read ? `; read the card ${h.exit.read.toLowerCase()}; usefulness ${h.exit.useful}/5; keep it: ${h.exit.keep.toLowerCase()}` : ""}` : "did not answer"}</dd>
+</dl></div>`;
+  s = `<div class="sidein"><div>${s}</div><div>`;
+  if (w.card) s += cardHTML(w.card);
+  else s += `<div class="nocard">${h.arm === "control" ? "Control households get no card." : isB ? "No card in baseline weeks: the household only logs its waste." : "No card: the household stopped logging."}</div>`;
+  s += `</div></div>`;
+  $("side").innerHTML = s;
+}
+function pick(el, pin) {
+  const i = +el.dataset.i, j = +el.dataset.j;
+  if (pin) { pinned = !(sel && sel[0] === i && sel[1] === j && pinned); sel = [i, j]; drawGrid(); }
+  showSide(i, j);
+}
+for (const g of ["gCard", "gCtrl"]) {
+  $(g).addEventListener("mouseover", (e) => { const el = e.target.closest(".c"); if (el && !pinned) pick(el, false); });
+  $(g).addEventListener("focusin", (e) => { const el = e.target.closest(".c"); if (el) pick(el, false); });
+  $(g).addEventListener("click", (e) => { const el = e.target.closest(".c"); if (el) pick(el, true); });
+}
+document.querySelector(".ctl").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return; sortBy = b.dataset.s;
+  for (const x of document.querySelectorAll(".ctl button")) x.setAttribute("aria-pressed", x === b);
+  drawGrid();
+});
+drawGrid();
+// start with a card household that read and met the goal in the last week
+let i0 = HH.findIndex(h => h.arm === "card" && h.weeks[NB + NC - 1].card && h.weeks[NB + NC - 1].rd && h.weeks[NB + NC - 1].card.kg <= h.weeks[NB + NC - 1].card.goal && h.weeks[NB + NC - 1].card.kg >= 0.4);
+showSide(Math.max(0, i0), NB + NC - 1);
+</script>
+</body>
+</html>
